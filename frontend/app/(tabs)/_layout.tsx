@@ -22,35 +22,35 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Home',
+          title: 'Inicio',
           tabBarIcon: ({ color, size }) => <Home size={size} color={color} strokeWidth={2} />,
         }}
       />
       <Tabs.Screen
         name="inventory"
         options={{
-          title: 'Inventory',
+          title: 'Inventario',
           tabBarIcon: ({ color, size }) => <List size={size} color={color} strokeWidth={2} />,
         }}
       />
       <Tabs.Screen
         name="map"
         options={{
-          title: 'Map',
+          title: 'Mapa',
           tabBarIcon: ({ color, size }) => <Map size={size} color={color} strokeWidth={2} />,
         }}
       />
       <Tabs.Screen
         name="alerts"
         options={{
-          title: 'Alerts',
+          title: 'Alertas',
           tabBarIcon: ({ color, size }) => <Bell size={size} color={color} strokeWidth={2} />,
         }}
       />
       <Tabs.Screen
         name="settings"
         options={{
-          title: 'Settings',
+          title: 'Ajustes',
           tabBarIcon: ({ color, size }) => <Settings size={size} color={color} strokeWidth={2} />,
         }}
       />

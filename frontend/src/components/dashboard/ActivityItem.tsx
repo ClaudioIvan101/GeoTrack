@@ -1,60 +1,91 @@
-import { StyleSheet, Text, View } from 'react-native';
-import { Badge } from '@/components/ui';
+import { ChevronRight } from 'lucide-react-native';
+import type { LucideIcon } from 'lucide-react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing } from '@/constants/colors';
+
+export type ActivityTone = 'alert' | 'warning' | 'info';
 
 export interface ActivityEntry {
   id: string;
   title: string;
-  description: string;
-  time: string;
-  badge: string;
-  tone: 'default' | 'alert' | 'success' | 'neutral';
+  subtitle: string;
+  tone: ActivityTone;
+  icon: LucideIcon;
 }
 
-export function ActivityItem({ title, description, time, badge, tone }: ActivityEntry) {
+interface ActivityItemProps extends ActivityEntry {
+  onPress?: () => void;
+}
+
+const toneStyles: Record<
+  ActivityTone,
+  { bg: string; border: string; subtitle: string }
+> = {
+  alert: {
+    bg: colors.alertSoft,
+    border: colors.alertBorder,
+    subtitle: colors.alert,
+  },
+  warning: {
+    bg: colors.warningSoft,
+    border: colors.warningBorder,
+    subtitle: colors.warning,
+  },
+  info: {
+    bg: colors.infoSoft,
+    border: colors.infoBorder,
+    subtitle: colors.info,
+  },
+};
+
+export function ActivityItem({ title, subtitle, tone, icon: Icon, onPress }: ActivityItemProps) {
+  const palette = toneStyles[tone];
+
   return (
-    <View style={styles.row}>
-      <View style={styles.dot} />
-      <View style={styles.body}>
-        <View style={styles.header}>
-          <Text style={styles.title} numberOfLines={1}>
-            {title}
-          </Text>
-          <Text style={styles.time}>{time}</Text>
-        </View>
-        <Text style={styles.description} numberOfLines={2}>
-          {description}
-        </Text>
-        <Badge label={badge} tone={tone} style={styles.badge} />
+    <Pressable
+      style={[styles.card, { backgroundColor: palette.bg, borderColor: palette.border }]}
+      onPress={onPress}
+    >
+      <View style={styles.iconWrap}>
+        <Icon size={22} color={colors.text} strokeWidth={2} />
       </View>
-    </View>
+      <View style={styles.body}>
+        <Text style={styles.title} numberOfLines={2}>
+          {title}
+        </Text>
+        <Text style={[styles.subtitle, { color: palette.subtitle }]}>{subtitle}</Text>
+      </View>
+      <ChevronRight size={20} color={colors.textMuted} strokeWidth={2} />
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {
+  card: {
     flexDirection: 'row',
+    alignItems: 'center',
     gap: spacing.md,
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    marginBottom: spacing.sm,
   },
-  dot: {
-    width: 10,
-    height: 10,
-    borderRadius: radius.full,
-    backgroundColor: colors.primary,
-    marginTop: 6,
+  iconWrap: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   body: { flex: 1 },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: spacing.sm,
+  title: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.text,
+    lineHeight: 20,
   },
-  title: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.text },
-  time: { fontSize: 11, color: colors.textMuted },
-  description: { fontSize: 13, color: colors.textMuted, marginTop: spacing.xs, lineHeight: 18 },
-  badge: { marginTop: spacing.sm },
+  subtitle: {
+    fontSize: 13,
+    fontWeight: '500',
+    marginTop: spacing.xs,
+  },
 });

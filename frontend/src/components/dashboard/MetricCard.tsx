@@ -25,7 +25,7 @@ export function MetricCard({ label, value, icon: Icon, accent = 'primary' }: Met
 }
 
 const styles = StyleSheet.create({
-  card: { flex: 1, minWidth: '46%' },
+  card: { flex: 1 },
   iconWrap: {
     width: 40,
     height: 40,
