@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "Y-Alerta",
+    "slug": "y-alerta",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "yalerta",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.yalerta.app"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#2A2D2E"
+      },
+      "package": "com.yalerta.app"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Y-Alerta necesita la cámara para escanear caravanas LoRa."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
