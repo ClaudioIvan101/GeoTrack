@@ -13,7 +13,7 @@ type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 
 interface ButtonProps extends Omit<PressableProps, 'style'> {
   label: string;
-  variant?: 'solid' | 'ghost';
+  variant?: 'solid' | 'ghost' | 'outline';
   color?: 'primary' | 'brown';
   icon?: IconName;
   iconRight?: IconName;
@@ -32,18 +32,26 @@ export function Button({
   ...rest
 }: ButtonProps) {
   const isSolid = variant === 'solid';
+  const isOutline = variant === 'outline';
   const buttonColor = colors[color] || colors.primary;
 
   const containerStyle = [
     styles.base,
-    { backgroundColor: isSolid ? buttonColor : 'transparent' },
+    { 
+      backgroundColor: isSolid ? buttonColor : 'transparent',
+      borderWidth: isOutline ? 1 : 0,
+      borderColor: isOutline ? colors.border : 'transparent',
+    },
     fullWidth && styles.fullWidth,
     style,
   ];
 
-  const labelStyle = [styles.label, { color: isSolid ? colors.white : buttonColor }];
+  const labelStyle = [
+    styles.label, 
+    { color: isSolid ? colors.white : colors.text }
+  ];
 
-  const iconColor = isSolid ? colors.white : buttonColor;
+  const iconColor = isSolid ? colors.white : colors.textMuted;
 
   return (
     <Pressable style={({ pressed }) => [containerStyle, pressed && styles.pressed]} {...rest}>

@@ -1,12 +1,12 @@
-export type SeveridadAlerta = 'critica' | 'advertencia' | 'info';
-export type TipoAlerta = 'geocerca' | 'sensor' | 'sanitaria' | 'clima';
+export type AlertaTipo = 'perimetro' | 'bateria' | 'veterinaria';
 
-export interface AlertaRural {
+export interface Alerta {
   id: string;
-  tipo: TipoAlerta;
+  tipo: AlertaTipo;
   titulo: string;
-  mensaje: string;
-  severidad: SeveridadAlerta;
-  animalCaravana?: string;
+  animalId: string;
+  descripcion: string;
   timestamp: string;
+  leida: boolean;
 }
+
