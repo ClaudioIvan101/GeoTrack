@@ -1,12 +1,12 @@
-import { StyleSheet, View, Platform } from 'react-native';
-import MapView, { Marker, Polygon, PROVIDER_GOOGLE } from 'react-native-maps';
+import React, { useState } from 'react';
+import { StyleSheet, View, Platform, Text, Alert } from 'react-native';
+import MapView, { Marker, Polygon, Polyline, PROVIDER_GOOGLE, LatLng } from 'react-native-maps';
 import { Stack } from 'expo-router';
-import { colors } from '@/constants/colors';
+import { colors, radius, spacing, shadow } from '@/constants/colors';
 import { useMapData } from '@/features/mapa-geocerca/hooks/useMapData';
-import { MapStatusCard } from '@/features/mapa-geocerca/components/MapStatusCard';
-import { CriticalAlertBanner } from '@/features/mapa-geocerca/components/CriticalAlertBanner';
+import { Button } from '@/components/ui/Button';
 
-// Estilo personalizado para un look "SaaS Agrícola" elegante (Muted/Clean)
+// ... (mapStyle remains the same)
 const mapStyle = [
   {
     "elementType": "geometry",
@@ -56,14 +56,39 @@ const mapStyle = [
   }
 ];
 
+
 export default function MapScreen() {
-  const { animales, potreros, criticalAlert } = useMapData();
+  const { animales } = useMapData();
+  const [isDrawing, setIsDrawing] = useState(false);
+  const [currentPerimeterPoints, setCurrentPerimeterPoints] = useState<LatLng[]>([]);
+  const [savedPerimeters, setSavedPerimeters] = useState<LatLng[][]>([]);
 
   const initialRegion = {
     latitude: -34.6037,
     longitude: -58.3816,
     latitudeDelta: 0.01,
     longitudeDelta: 0.01,
+  };
+
+  const handleMapPress = (event: { nativeEvent: { coordinate: LatLng } }) => {
+    if (isDrawing) {
+      setCurrentPerimeterPoints([...currentPerimeterPoints, event.nativeEvent.coordinate]);
+    }
+  };
+
+  const handleSavePerimeter = () => {
+    if (currentPerimeterPoints.length < 3) {
+      Alert.alert("Error", "Se necesitan al menos 3 puntos para guardar un perímetro.");
+      return;
+    }
+    setSavedPerimeters([...savedPerimeters, currentPerimeterPoints]);
+    setCurrentPerimeterPoints([]);
+    setIsDrawing(false);
+  };
+
+  const handleCancelDrawing = () => {
+    setCurrentPerimeterPoints([]);
+    setIsDrawing(false);
   };
 
   return (
@@ -75,17 +100,40 @@ export default function MapScreen() {
           style={styles.map}
           customMapStyle={mapStyle}
           initialRegion={initialRegion}
+          onPress={handleMapPress}
         >
-          {potreros.map((p) => (
+          {/* Render saved perimeters */}
+          {savedPerimeters.map((perimeter, index) => (
             <Polygon
-              key={p.id}
-              coordinates={p.vertices}
-              fillColor={p.color}
-              strokeColor={colors.success}
+              key={`saved-${index}`}
+              coordinates={perimeter}
+              fillColor="rgba(107, 66, 38, 0.2)"
+              strokeColor={colors.primary}
               strokeWidth={2}
             />
           ))}
 
+          {/* Render current drawing */}
+          {isDrawing && currentPerimeterPoints.length > 0 && (
+            <>
+              <Polyline
+                coordinates={currentPerimeterPoints}
+                strokeColor={colors.primaryDark}
+                strokeWidth={3}
+              />
+              {currentPerimeterPoints.map((point, index) => (
+                <Marker
+                  key={`drawing-${index}`}
+                  coordinate={point}
+                  anchor={{ x: 0.5, y: 0.5 }}
+                >
+                  <View style={styles.drawingMarker} />
+                </Marker>
+              ))}
+            </>
+          )}
+
+          {/* Render animal markers */}
           {animales.map((a) => (
             <Marker
               key={a.id}
@@ -100,9 +148,27 @@ export default function MapScreen() {
           ))}
         </MapView>
 
-        {criticalAlert && <CriticalAlertBanner alerta={criticalAlert} />}
-        
-        <MapStatusCard stats={animales} />
+        {isDrawing && (
+          <View style={styles.drawingOverlay}>
+            <Text style={styles.drawingText}>Modo Edición: Toque el mapa para definir vértices</Text>
+          </View>
+        )}
+
+        <View style={styles.bottomActions}>
+          {isDrawing ? (
+            <>
+              <Button label="Cancelar" variant="outline" onPress={handleCancelDrawing} style={{ flex: 1 }} />
+              <Button label="Guardar Perímetro" onPress={handleSavePerimeter} style={{ flex: 1 }} />
+            </>
+          ) : (
+            <Button
+              label="Registrar Perímetro"
+              icon="map-marker-path"
+              onPress={() => setIsDrawing(true)}
+              fullWidth
+            />
+          )}
+        </View>
       </View>
     </>
   );
@@ -124,16 +190,45 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 3,
-    elevation: 4,
+    ...shadow.card,
   },
   markerDot: {
     width: 10,
     height: 10,
     borderRadius: 5,
   },
+  drawingMarker: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: colors.primaryDark,
+    borderColor: colors.white,
+    borderWidth: 2,
+  },
+  bottomActions: {
+    position: 'absolute',
+    bottom: 30,
+    left: spacing.lg,
+    right: spacing.lg,
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  drawingOverlay: {
+    position: 'absolute',
+    top: 60,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  },
+  drawingText: {
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    color: 'white',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.md,
+    fontSize: 14,
+    fontWeight: '600',
+  }
 });
+
 
