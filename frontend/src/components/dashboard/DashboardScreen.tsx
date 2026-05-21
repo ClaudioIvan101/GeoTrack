@@ -1,16 +1,15 @@
 import {
-  Activity,
-  Battery,
   Bell,
-  Map,
   MapPin,
-  Plus,
   ShieldAlert,
+  Battery,
   Wifi,
+  Activity,
 } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button } from '@/components/ui';
+import { router } from 'expo-router';
+import { Button } from '@/components/ui/Button';
 import { ActivityItem, type ActivityEntry } from './ActivityItem';
 import { LocationSelector } from './LocationSelector';
 import { MetricCard } from './MetricCard';
@@ -70,8 +69,18 @@ export function DashboardScreen() {
         </View>
 
         <View style={styles.actions}>
-          <Button label="Registrar Animal" icon={Plus} fullWidth onPress={() => {}} />
-          <Button label="Registrar Perímetro" icon={Map} fullWidth onPress={() => {}} />
+          <Button
+            label="Registrar Animal"
+            icon="plus"
+            fullWidth
+            onPress={() => router.push('/inventory/new')}
+          />
+          <Button
+            label="Registrar Perímetro"
+            icon="map-outline"
+            fullWidth
+            onPress={() => router.push('/map')}
+          />
         </View>
 
         <StatusSummary items={STATUS_SUMMARY} />

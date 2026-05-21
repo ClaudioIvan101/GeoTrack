@@ -1,20 +1,39 @@
-import { StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, spacing } from '@/constants/colors';
+import { Pressable, StyleSheet } from 'react-native';
+import { Link, Stack } from 'expo-router';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { RodeoContent } from '@/features/rodeo';
+import { colors, radius, spacing } from '@/constants/colors';
 
 export default function InventoryScreen() {
-  const insets = useSafeAreaInsets();
-
   return (
-    <View style={[styles.screen, { paddingTop: insets.top + spacing.lg }]}>
-      <Text style={styles.title}>Inventory</Text>
-      <Text style={styles.subtitle}>Animal list — coming soon</Text>
-    </View>
+    <>
+      <Stack.Screen
+        options={{
+          headerTitle: 'Listado',
+          headerLargeTitle: true,
+          headerShadowVisible: false,
+          headerStyle: {
+            backgroundColor: colors.background,
+          },
+          headerRight: () => (
+            <Link href="/inventory/new" asChild>
+              <Pressable style={styles.addButton}>
+                <MaterialCommunityIcons name="plus" size={24} color={colors.white} />
+              </Pressable>
+            </Link>
+          ),
+        }}
+      />
+      <RodeoContent />
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background, paddingHorizontal: spacing.lg },
-  title: { fontSize: 24, fontWeight: '800', color: colors.text },
-  subtitle: { fontSize: 14, color: colors.textMuted, marginTop: spacing.sm },
+  addButton: {
+    backgroundColor: colors.primary,
+    borderRadius: radius.full,
+    padding: spacing.sm,
+    marginRight: spacing.sm,
+  },
 });

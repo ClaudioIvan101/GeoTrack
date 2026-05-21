@@ -1,5 +1,5 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { colors } from '@/theme';
+import { colors, radius, spacing } from '@/constants/colors';
 import { useLoRaTracking } from '../hooks/useLoRaTracking';
 import { EditorPotrero } from './EditorPotrero';
 import { MapaInteractivo } from './MapaInteractivo';

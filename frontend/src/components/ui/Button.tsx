@@ -6,71 +6,67 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import type { LucideIcon } from 'lucide-react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, radius, spacing } from '@/constants/colors';
+
+type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 
 interface ButtonProps extends Omit<PressableProps, 'style'> {
   label: string;
-  variant?: 'primary' | 'secondary' | 'outline';
-  icon?: LucideIcon;
+  variant?: 'solid' | 'ghost';
+  color?: 'primary' | 'brown';
+  icon?: IconName;
+  iconRight?: IconName;
   fullWidth?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
 export function Button({
   label,
-  variant = 'primary',
-  icon: Icon,
+  variant = 'solid',
+  color = 'primary',
+  icon,
+  iconRight,
   fullWidth,
   style,
   ...rest
 }: ButtonProps) {
-  const labelStyle =
-    variant === 'primary'
-      ? styles.primaryLabel
-      : variant === 'secondary'
-        ? styles.secondaryLabel
-        : styles.outlineLabel;
+  const isSolid = variant === 'solid';
+  const buttonColor = colors[color] || colors.primary;
+
+  const containerStyle = [
+    styles.base,
+    { backgroundColor: isSolid ? buttonColor : 'transparent' },
+    fullWidth && styles.fullWidth,
+    style,
+  ];
+
+  const labelStyle = [styles.label, { color: isSolid ? colors.white : buttonColor }];
+
+  const iconColor = isSolid ? colors.white : buttonColor;
 
   return (
-    <Pressable
-      style={({ pressed }) => [
-        styles.base,
-        styles[variant],
-        fullWidth && styles.fullWidth,
-        pressed && styles.pressed,
-        style,
-      ]}
-      {...rest}
-    >
-      {Icon && <Icon size={18} color={variant === 'outline' ? colors.primary : colors.textOnPrimary} />}
-      <Text style={[styles.label, labelStyle]}>{label}</Text>
+    <Pressable style={({ pressed }) => [containerStyle, pressed && styles.pressed]} {...rest}>
+      {icon && <MaterialCommunityIcons name={icon} size={18} color={iconColor} />}
+      <Text style={labelStyle}>{label}</Text>
+      {iconRight && <MaterialCommunityIcons name={iconRight} size={18} color={iconColor} />}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   base: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.lg,
-    minHeight: 52,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    minHeight: 44,
   },
   fullWidth: { flex: 1 },
-  primary: { backgroundColor: colors.primary },
-  secondary: { backgroundColor: colors.surfaceMuted },
-  outline: {
-    backgroundColor: colors.surface,
-    borderWidth: 1.5,
-    borderColor: colors.primary,
-  },
-  pressed: { opacity: 0.88 },
-  label: { fontSize: 13, fontWeight: '700' },
-  primaryLabel: { color: colors.textOnPrimary },
-  secondaryLabel: { color: colors.text },
-  outlineLabel: { color: colors.primary },
+  pressed: { opacity: 0.8 },
+  label: { fontSize: 14, fontWeight: '600' },
 });

@@ -1,5 +1,5 @@
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors } from '@/theme';
+import { colors, spacing } from '@/constants/colors';
 import type { SeveridadAlerta } from '../types/alerta.types';
 import { useAlertsHistory } from '../hooks/useAlertsHistory';
 import { TarjetaAlertaCritica } from './TarjetaAlertaCritica';

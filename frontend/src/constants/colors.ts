@@ -1,16 +1,22 @@
 /** Y-Alerta design tokens — PROTOTIPO YALERTA */
 export const colors = {
   primary: '#6B4226',
+  brown: '#6B4226', // alias for primary
   primaryDark: '#4F3020',
   primaryLight: '#8B5A3C',
   background: '#F5F0E8',
   surface: '#FFFFFF',
+  white: '#FFFFFF',
   surfaceMuted: '#EDE6DC',
+  stone: '#EDE6DC', // alias for surfaceMuted
   alert: '#C0392B',
+  scarlet: '#C0392B', // alias for alert
   alertSoft: '#FCE8E6',
   alertBorder: '#E8B4B0',
   success: '#4A7C59',
+  emerald: '#4A7C59', // alias for success
   warning: '#9A6B2E',
+  goldenrod: '#9A6B2E', // alias for warning
   warningSoft: '#FFF8E1',
   warningBorder: '#E8D9A8',
   info: '#2E6B9A',
@@ -23,6 +29,16 @@ export const colors = {
   shadow: '#2C2419',
   tabBar: '#FFFFFF',
   tabInactive: '#9A8B7E',
+
+  // Rural Palette (compatibilidad)
+  softCharcoal: '#2A2D2E',
+  softCharcoalLight: '#3A3E40',
+  dustyCrimson: '#8B3A3A',
+  dustyCrimsonMuted: '#6E2F2F',
+  sageMist: '#8A9A8B',
+  wheatGold: '#C4A574',
+  alabaster: '#E8E4DF',
+  ink: '#1A1C1D',
 } as const;
 
 export const spacing = {

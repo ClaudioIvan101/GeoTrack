@@ -1,5 +1,5 @@
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { colors } from '@/theme';
+import { colors, radius, spacing } from '@/constants/colors';
 
 interface StatCardProps {
   etiqueta: string;

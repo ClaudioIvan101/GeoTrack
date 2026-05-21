@@ -2,10 +2,12 @@ export type CategoriaAnimal = 'Vaca' | 'Vaquillona' | 'Ternero' | 'Toro' | 'Novi
 
 export interface Animal {
   id: string;
+  nombre: string;
   caravana: string;
   categoria: CategoriaAnimal;
   raza: string;
   lote: string;
   pesoKg: number;
+  bateria: number;
   sensorLoRaId?: string;
 }

@@ -1,38 +1,31 @@
-import { StyleSheet, View } from 'react-native';
-import { colors } from '@/theme';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { colors, spacing } from '@/constants/colors';
 import { useCattleList } from '../hooks/useCattleList';
-import { FichaAnimal } from './FichaAnimal';
 import { ListaHacienda } from './ListaHacienda';
 
 export function RodeoContent() {
-  const {
-    animales,
-    lotes,
-    filtroLote,
-    setFiltroLote,
-    filtroCategoria,
-    setFiltroCategoria,
-    animalSeleccionado,
-    setAnimalSeleccionado,
-  } = useCattleList();
+  const { animales, cargando, searchTerm, setSearchTerm } = useCattleList();
 
   return (
     <View style={styles.container}>
-      {animalSeleccionado && <FichaAnimal animal={animalSeleccionado} />}
-      <ListaHacienda
-        animales={animales}
-        animalSeleccionadoId={animalSeleccionado?.id}
-        onSeleccionar={setAnimalSeleccionado}
-        lotes={lotes}
-        filtroLote={filtroLote}
-        onFiltroLote={setFiltroLote}
-        filtroCategoria={filtroCategoria}
-        onFiltroCategoria={setFiltroCategoria}
-      />
+      {cargando ? (
+        <ActivityIndicator size="large" color={colors.primary} />
+      ) : (
+        <ListaHacienda
+          animales={animales}
+          searchTerm={searchTerm}
+          onSearchTermChange={setSearchTerm}
+        />
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.softCharcoal, padding: 16 },
+  container: {
+    flex: 1,
+    backgroundColor: colors.background,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.lg,
+  },
 });

@@ -1,5 +1,5 @@
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { colors } from '@/theme';
+import { colors, spacing, radius } from '@/constants/colors';
 import type { PinConEstado } from '../hooks/useLoRaTracking';
 import type { Potrero } from '../types/mapa.types';
 

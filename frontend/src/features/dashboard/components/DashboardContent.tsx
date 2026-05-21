@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { colors } from '@/theme';
+import { colors, spacing } from '@/constants/colors';
 import { useDashboardStats } from '../hooks/useDashboardStats';
 import { StatCard } from './StatCard';
 

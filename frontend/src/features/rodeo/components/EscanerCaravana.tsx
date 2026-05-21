@@ -1,7 +1,7 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors } from '@/theme';
+import { colors, radius, spacing } from '@/constants/colors';
 
 export function EscanerCaravana() {
   const [permission, requestPermission] = useCameraPermissions();
