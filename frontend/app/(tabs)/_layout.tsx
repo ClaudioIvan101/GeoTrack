@@ -1,49 +1,57 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
-import { colors } from '@/theme';
+import { Bell, Home, List, Map, Settings } from 'lucide-react-native';
+import { colors } from '@/constants/colors';
 
 export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
-        headerStyle: { backgroundColor: colors.softCharcoal },
-        headerTintColor: colors.alabaster,
+        headerShown: false,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.tabInactive,
         tabBarStyle: {
-          backgroundColor: colors.ink,
+          backgroundColor: colors.tabBar,
           borderTopColor: colors.border,
           height: 64,
           paddingBottom: 8,
           paddingTop: 8,
         },
-        tabBarActiveTintColor: colors.wheatGold,
-        tabBarInactiveTintColor: colors.sageMist,
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Inicio',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="home-outline" size={size} color={color} />
-          ),
+          title: 'Home',
+          tabBarIcon: ({ color, size }) => <Home size={size} color={color} strokeWidth={2} />,
         }}
       />
       <Tabs.Screen
-        name="rodeo"
+        name="inventory"
         options={{
-          title: 'Rodeo',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="paw-outline" size={size} color={color} />
-          ),
+          title: 'Inventory',
+          tabBarIcon: ({ color, size }) => <List size={size} color={color} strokeWidth={2} />,
         }}
       />
       <Tabs.Screen
-        name="alertas"
+        name="map"
         options={{
-          title: 'Alertas',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="notifications-outline" size={size} color={color} />
-          ),
+          title: 'Map',
+          tabBarIcon: ({ color, size }) => <Map size={size} color={color} strokeWidth={2} />,
+        }}
+      />
+      <Tabs.Screen
+        name="alerts"
+        options={{
+          title: 'Alerts',
+          tabBarIcon: ({ color, size }) => <Bell size={size} color={color} strokeWidth={2} />,
+        }}
+      />
+      <Tabs.Screen
+        name="settings"
+        options={{
+          title: 'Settings',
+          tabBarIcon: ({ color, size }) => <Settings size={size} color={color} strokeWidth={2} />,
         }}
       />
     </Tabs>
