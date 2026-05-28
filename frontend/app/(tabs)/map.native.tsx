@@ -1,10 +1,18 @@
 import React, { useState } from 'react';
 import { StyleSheet, View, Platform, Text, Alert } from 'react-native';
-import MapView, { Marker, Polygon, Polyline, PROVIDER_GOOGLE, LatLng } from 'react-native-maps';
 import { Stack } from 'expo-router';
 import { colors, radius, spacing, shadow } from '@/constants/colors';
 import { useMapData } from '@/features/mapa-geocerca/hooks/useMapData';
 import { Button } from '@/components/ui/Button';
+
+type LatLng = { latitude: number; longitude: number };
+
+const Maps = Platform.OS === 'web' ? null : require('react-native-maps');
+const MapView = Maps?.default;
+const Marker = Maps?.Marker;
+const Polygon = Maps?.Polygon;
+const Polyline = Maps?.Polyline;
+const PROVIDER_GOOGLE = Maps?.PROVIDER_GOOGLE;
 
 // ... (mapStyle remains the same)
 const mapStyle = [
@@ -95,6 +103,14 @@ export default function MapScreen() {
     <>
       <Stack.Screen options={{ headerShown: false }} />
       <View style={styles.container}>
+        {Platform.OS === 'web' || !MapView ? (
+          <View style={styles.webFallback}>
+            <Text style={styles.webFallbackTitle}>Mapa no disponible en Web</Text>
+            <Text style={styles.webFallbackText}>
+              Abri esta pantalla en Android/iOS (Expo Go) para usar el mapa interactivo.
+            </Text>
+          </View>
+        ) : (
         <MapView
           provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
           style={styles.map}
@@ -147,6 +163,7 @@ export default function MapScreen() {
             </Marker>
           ))}
         </MapView>
+        )}
 
         {isDrawing && (
           <View style={styles.drawingOverlay}>
@@ -228,7 +245,24 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     fontSize: 14,
     fontWeight: '600',
-  }
+  },
+  webFallback: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+  },
+  webFallbackTitle: {
+    color: colors.text,
+    fontSize: 20,
+    fontWeight: '700',
+    marginBottom: spacing.sm,
+  },
+  webFallbackText: {
+    color: colors.textMuted,
+    fontSize: 14,
+    textAlign: 'center',
+  },
 });
 
 
