@@ -1,7 +1,7 @@
 import React from 'react';
-import { View, Text, StyleSheet, Switch } from 'react-native';
+import { View, Text, StyleSheet, Switch, Pressable } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, radius, spacing } from '@/constants/colors';
+import { colors, radius, spacing, typography } from '@/constants/colors';
 
 type SettingsItemProps = {
   icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -10,6 +10,7 @@ type SettingsItemProps = {
   type: 'navigation' | 'toggle';
   value?: boolean;
   onValueChange?: (value: boolean) => void;
+  onPress?: () => void;
 };
 
 export const SettingsItem = ({
@@ -19,11 +20,12 @@ export const SettingsItem = ({
   type,
   value,
   onValueChange,
+  onPress,
 }: SettingsItemProps) => {
   return (
-    <View style={styles.container}>
+    <Pressable style={({ pressed }) => [styles.container, pressed && type === 'navigation' && styles.pressed]} onPress={type === 'navigation' ? onPress : undefined}>
       <View style={styles.iconContainer}>
-        <MaterialCommunityIcons name={icon} size={24} color={colors.text} />
+        <MaterialCommunityIcons name={icon} size={20} color={colors.brown} />
       </View>
       <View style={styles.textContainer}>
         <Text style={styles.label}>{label}</Text>
@@ -41,7 +43,7 @@ export const SettingsItem = ({
           ios_backgroundColor={colors.surfaceMuted}
         />
       )}
-    </View>
+    </Pressable>
   );
 };
 
@@ -51,9 +53,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: spacing.md,
   },
+  pressed: {
+    opacity: 0.85,
+  },
   iconContainer: {
-    width: 40,
-    height: 40,
+    width: 36,
+    height: 36,
     borderRadius: radius.md,
     backgroundColor: colors.surfaceMuted,
     justifyContent: 'center',
@@ -64,12 +69,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   label: {
-    fontSize: 16,
-    fontWeight: '600',
+    ...typography.bodyL,
+    fontWeight: '700',
     color: colors.text,
   },
   description: {
-    fontSize: 12,
+    ...typography.bodyS,
     color: colors.textMuted,
     marginTop: 2,
   },

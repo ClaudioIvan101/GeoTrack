@@ -42,7 +42,7 @@ export function AnimalCard({ animal }: AnimalCardProps) {
           variant="solid"
           color="brown"
           icon="map-marker-outline"
-          onPress={() => router.push('/map')}
+          onPress={() => router.push('/map' as any)}
         />
         <Button
           label="Ver detalle"

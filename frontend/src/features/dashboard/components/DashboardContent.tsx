@@ -31,12 +31,12 @@ export function DashboardContent() {
         <AccionRapida
           titulo="Mapa y geocerca"
           descripcion="Alambrado virtual y pines LoRa"
-          onPress={() => router.push('/mapa')}
+          onPress={() => router.push('/map' as any)}
         />
         <AccionRapida
           titulo="Escanear caravana"
           descripcion="Alta de sensor LoRa por QR"
-          onPress={() => router.push('/caravana-scan')}
+          onPress={() => router.push('/inventory/new')}
         />
       </View>
     </ScrollView>

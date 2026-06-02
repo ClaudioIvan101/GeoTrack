@@ -1,22 +1,28 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, radius, spacing } from '@/constants/colors';
+import { colors, radius, spacing, typography } from '@/constants/colors';
 
-export function EscanerCaravana() {
+interface EscanerCaravanaProps {
+  onDetected: (code: string) => void;
+  onCancel: () => void;
+}
+
+export function EscanerCaravana({ onDetected, onCancel }: EscanerCaravanaProps) {
   const [permission, requestPermission] = useCameraPermissions();
-  const [ultimoCodigo, setUltimoCodigo] = useState<string | null>(null);
+  const [lastCode, setLastCode] = useState<string | null>(null);
 
-  if (!permission) {
-    return <View style={styles.centered} />;
-  }
+  if (!permission) return <View style={styles.centered} />;
 
   if (!permission.granted) {
     return (
       <View style={styles.centered}>
-        <Text style={styles.mensaje}>Se necesita acceso a la cámara para escanear caravanas LoRa.</Text>
-        <Pressable style={styles.boton} onPress={requestPermission}>
-          <Text style={styles.botonTexto}>Permitir cámara</Text>
+        <Text style={styles.helpText}>Se necesita acceso a la camara para escanear QR de caravana.</Text>
+        <Pressable style={styles.primaryButton} onPress={requestPermission}>
+          <Text style={styles.primaryButtonText}>Permitir camara</Text>
+        </Pressable>
+        <Pressable style={styles.secondaryButton} onPress={onCancel}>
+          <Text style={styles.secondaryButtonText}>Cancelar</Text>
         </Pressable>
       </View>
     );
@@ -25,52 +31,98 @@ export function EscanerCaravana() {
   return (
     <View style={styles.container}>
       <CameraView
-        style={styles.camara}
+        style={styles.camera}
         facing="back"
         barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-        onBarcodeScanned={({ data }) => setUltimoCodigo(data)}
+        onBarcodeScanned={({ data }) => {
+          setLastCode(data);
+          onDetected(data);
+        }}
       />
       <View style={styles.overlay}>
-        <Text style={styles.instruccion}>Apuntá al QR de la caravana / sensor LoRa</Text>
-        {ultimoCodigo && (
-          <View style={styles.resultado}>
-            <Text style={styles.resultadoLabel}>Código detectado</Text>
-            <Text style={styles.resultadoCodigo}>{ultimoCodigo}</Text>
-          </View>
-        )}
+        <Text style={styles.overlayTitle}>Escanear caravana</Text>
+        <Text style={styles.overlayText}>Apunta al QR del collar LoRaWAN para completar el formulario.</Text>
+        {!!lastCode && <Text style={styles.detectedCode}>Detectado: {lastCode}</Text>}
+        <Pressable style={styles.secondaryButton} onPress={onCancel}>
+          <Text style={styles.secondaryButtonText}>Cerrar</Text>
+        </Pressable>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.ink },
-  camara: { flex: 1 },
+  container: {
+    flex: 1,
+    backgroundColor: colors.ink,
+  },
+  camera: {
+    flex: 1,
+  },
   overlay: {
     position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    padding: 24,
-    backgroundColor: 'rgba(26, 28, 29, 0.85)',
+    left: spacing.md,
+    right: spacing.md,
+    bottom: spacing.md,
+    borderRadius: radius.lg,
+    backgroundColor: 'rgba(1,0,5,0.8)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.15)',
+    padding: spacing.md,
   },
-  instruccion: { color: colors.alabaster, fontSize: 15, textAlign: 'center' },
-  resultado: { marginTop: 16, padding: 12, borderRadius: 8, backgroundColor: colors.softCharcoalLight },
-  resultadoLabel: { color: colors.sageMist, fontSize: 11 },
-  resultadoCodigo: { color: colors.wheatGold, fontSize: 18, fontWeight: '700', marginTop: 4 },
+  overlayTitle: {
+    ...typography.titleM,
+    color: colors.white,
+    marginBottom: spacing.xs,
+  },
+  overlayText: {
+    ...typography.bodyS,
+    color: 'rgba(255,255,255,0.85)',
+  },
+  detectedCode: {
+    ...typography.bodyM,
+    color: colors.primaryLight,
+    marginTop: spacing.sm,
+    fontWeight: '700',
+  },
   centered: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 24,
-    backgroundColor: colors.softCharcoal,
+    backgroundColor: colors.background,
+    padding: spacing.xl,
   },
-  mensaje: { color: colors.alabaster, textAlign: 'center', marginBottom: 20 },
-  boton: {
-    backgroundColor: colors.wheatGold,
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 8,
+  helpText: {
+    ...typography.bodyM,
+    color: colors.text,
+    textAlign: 'center',
+    marginBottom: spacing.md,
   },
-  botonTexto: { color: colors.ink, fontWeight: '700' },
+  primaryButton: {
+    minWidth: 200,
+    backgroundColor: colors.primary,
+    borderRadius: radius.md,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    alignItems: 'center',
+  },
+  primaryButtonText: {
+    ...typography.label,
+    color: colors.white,
+  },
+  secondaryButton: {
+    marginTop: spacing.sm,
+    minWidth: 200,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    alignItems: 'center',
+  },
+  secondaryButtonText: {
+    ...typography.label,
+    color: colors.white,
+  },
 });

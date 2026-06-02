@@ -25,6 +25,16 @@ const cardStyles = {
     icon: 'medical-bag',
     iconColor: colors.info,
   },
+  geocerca: {
+    bg: colors.alertSoft,
+    icon: 'map-marker-alert-outline',
+    iconColor: colors.alert,
+  },
+  sensor: {
+    bg: colors.warningSoft,
+    icon: 'access-point-alert',
+    iconColor: colors.warning,
+  },
 };
 
 export const AlertCard = ({ alerta }: AlertCardProps) => {

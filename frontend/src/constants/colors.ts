@@ -1,69 +1,93 @@
-/** Y-Alerta design tokens — PROTOTIPO YALERTA */
+/** Y-Alerta design tokens aligned to prototype aesthetic */
 export const colors = {
-  primary: '#6B4226',
-  brown: '#6B4226', // alias for primary
-  primaryDark: '#4F3020',
-  primaryLight: '#8B5A3C',
-  background: '#F5F0E8',
+  background: '#FFFFFF',
   surface: '#FFFFFF',
-  white: '#FFFFFF',
-  surfaceMuted: '#EDE6DC',
-  stone: '#EDE6DC', // alias for surfaceMuted
-  alert: '#C0392B',
-  scarlet: '#C0392B', // alias for alert
-  alertSoft: '#FCE8E6',
-  alertBorder: '#E8B4B0',
-  success: '#4A7C59',
-  emerald: '#4A7C59', // alias for success
-  warning: '#9A6B2E',
-  goldenrod: '#9A6B2E', // alias for warning
-  warningSoft: '#FFF8E1',
-  warningBorder: '#E8D9A8',
-  info: '#2E6B9A',
-  infoSoft: '#E8F2FA',
-  infoBorder: '#B8D4EB',
-  text: '#2C2419',
-  textMuted: '#6B5D52',
-  textOnPrimary: '#FFFFFF',
-  border: '#E0D5C8',
-  shadow: '#2C2419',
-  tabBar: '#FFFFFF',
-  tabInactive: '#9A8B7E',
+  surfaceMuted: '#F2F2F2',
+  text: '#000000',
+  textMuted: 'rgba(15, 15, 16, 0.6)',
+  border: 'rgba(6, 35, 34, 0.1)',
+  tabBar: '#F2F2F2',
+  tabInactive: 'rgba(15, 15, 16, 0.4)',
 
-  // Rural Palette (compatibilidad)
-  softCharcoal: '#2A2D2E',
-  softCharcoalLight: '#3A3E40',
-  dustyCrimson: '#8B3A3A',
-  dustyCrimsonMuted: '#6E2F2F',
-  sageMist: '#8A9A8B',
-  wheatGold: '#C4A574',
-  alabaster: '#E8E4DF',
-  ink: '#1A1C1D',
+  primary: '#7D491C',
+  primaryDark: '#683C15',
+  primaryLight: '#A85C2E',
+  brown: '#7D491C',
+  white: '#FFFFFF',
+
+  alert: '#D32F2F',
+  alertSoft: '#FFEAE8',
+  alertBorder: 'rgba(211, 47, 47, 0.1)',
+  warning: '#F59E0B',
+  warningSoft: '#FEF3C7',
+  warningBorder: 'rgba(245, 158, 11, 0.1)',
+  info: '#2563EB',
+  infoSoft: '#EFF6FF',
+  infoBorder: 'rgba(37, 99, 235, 0.1)',
+  success: '#166534',
+  successSoft: '#F0FDF4',
+
+  // Compatibility aliases for legacy modules
+  stone: '#F2F2F2',
+  scarlet: '#D32F2F',
+  emerald: '#166534',
+  goldenrod: '#F59E0B',
+  textOnPrimary: '#FFFFFF',
+  shadow: 'rgba(6, 35, 34, 0.1)',
+  softCharcoal: '#0F0F10',
+  softCharcoalLight: '#1F2937',
+  dustyCrimson: '#D32F2F',
+  dustyCrimsonMuted: '#B71C1C',
+  sageMist: '#9CA3AF',
+  wheatGold: '#F59E0B',
+  alabaster: '#F9FAFB',
+  ink: '#000000',
 } as const;
 
 export const spacing = {
+  xxs: 2,
   xs: 4,
-  sm: 8,
-  md: 16,
-  lg: 20,
-  xl: 24,
-  xxl: 32,
-} as const;
-
-export const radius = {
   sm: 8,
   md: 12,
   lg: 16,
+  xl: 24,
+  xxl: 32,
+  xxxl: 40,
+} as const;
+
+export const radius = {
+  xs: 6,
+  sm: 10,
+  md: 14,
+  lg: 16,
   xl: 20,
+  xxl: 24,
   full: 999,
+} as const;
+
+export const typography = {
+  titleXL: { fontSize: 28, fontWeight: '800' as const, lineHeight: 34 },
+  titleL: { fontSize: 24, fontWeight: '800' as const, lineHeight: 30 },
+  titleM: { fontSize: 20, fontWeight: '700' as const, lineHeight: 26 },
+  bodyL: { fontSize: 16, fontWeight: '500' as const, lineHeight: 22 },
+  bodyM: { fontSize: 14, fontWeight: '500' as const, lineHeight: 20 },
+  bodyS: { fontSize: 12, fontWeight: '500' as const, lineHeight: 16 },
+  label: { fontSize: 14, fontWeight: '700' as const, lineHeight: 18 },
 } as const;
 
 export const shadow = {
   card: {
-    shadowColor: colors.shadow,
+    shadowColor: 'rgba(6, 35, 34, 0.1)',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 4,
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  modal: {
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.15,
+    shadowRadius: 16,
+    elevation: 5,
   },
 } as const;

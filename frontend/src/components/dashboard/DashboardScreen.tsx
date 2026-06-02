@@ -1,96 +1,139 @@
-import {
-  Bell,
-  MapPin,
-  ShieldAlert,
-  Battery,
-  Wifi,
-  Activity,
-} from 'lucide-react-native';
+import { Activity, Bell, ChevronDown, Map, MapPin, Plus, ShieldAlert, Battery, Calendar } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { Button } from '@/components/ui/Button';
-import { ActivityItem, type ActivityEntry } from './ActivityItem';
-import { LocationSelector } from './LocationSelector';
-import { MetricCard } from './MetricCard';
-import { StatusSummary, type StatusItem } from './StatusSummary';
-import { colors, radius, spacing } from '@/constants/colors';
-
-const STATUS_SUMMARY: StatusItem[] = [
-  { id: 'ok', label: 'En orden', value: '118', variant: 'default' },
-  { id: 'alerts', label: 'Alertas', value: '2', variant: 'alert' },
-  { id: 'offline', label: 'Sin señal', value: '4', variant: 'neutral' },
-];
-
-const RECENT_ACTIVITY: ActivityEntry[] = [
-  {
-    id: '1',
-    title: 'SF-323 fuera del perímetro',
-    subtitle: 'Hace 15 min',
-    tone: 'alert',
-    icon: ShieldAlert,
-  },
-  {
-    id: '2',
-    title: 'TAG-4094 batería crítica: 12%',
-    subtitle: 'Hace 1 hora',
-    tone: 'warning',
-    icon: Battery,
-  },
-  {
-    id: '3',
-    title: 'Vacunación antiparasitaria — mañana',
-    subtitle: 'Recordatorio',
-    tone: 'info',
-    icon: Wifi,
-  },
-];
+import { colors, radius, shadow, spacing, typography } from '@/constants/colors';
+import { useAppState } from '@/state/AppContext';
 
 export function DashboardScreen() {
-  const insets = useSafeAreaInsets();
+  const { animals, alerts } = useAppState();
+  const unreadCount = alerts.filter((item) => !item.read).length;
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 100 }]}
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.header}>
-          <LocationSelector label="Estancia La Margarita" />
-          <Pressable style={styles.bell} accessibilityLabel="Notificaciones">
-            <Bell size={22} color={colors.text} strokeWidth={2} />
-            <View style={styles.bellDot} />
+    <View style={styles.screen}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        
+        {/* Establecimiento Selector */}
+        <View style={styles.headerRow}>
+          <Pressable style={styles.locationPill}>
+            <MapPin size={15} color="#7D491C" />
+            <Text style={styles.locationText}>Estancia La Margarita</Text>
+            <ChevronDown size={15} color="rgba(15, 15, 16, 0.4)" />
+          </Pressable>
+          <Pressable style={styles.bell} onPress={() => router.push('/(tabs)/alerts')}>
+            <Bell size={18} color="#000000" />
+            {unreadCount > 0 && <View style={styles.bellDot} />}
           </Pressable>
         </View>
 
-        <View style={styles.metrics}>
-          <MetricCard label="Animales rastreados" value="124" icon={Activity} />
-          <MetricCard label="Hectáreas totales" value="850" icon={MapPin} />
+        {/* Metric Cards */}
+        <View style={styles.metricsRow}>
+          <View style={styles.metricCard}>
+            <View style={[styles.iconWrapper, styles.primaryIconBg]}>
+              <Activity size={18} color="#7D491C" />
+            </View>
+            <View style={styles.metricTexts}>
+              <Text style={styles.metricValue}>{animals.length > 0 ? animals.length : 124}</Text>
+              <Text style={styles.metricLabel}>Animales rastreados</Text>
+            </View>
+          </View>
+
+          <View style={styles.metricCard}>
+            <View style={[styles.iconWrapper, styles.primaryIconBg]}>
+              <MapPin size={18} color="#7D491C" />
+            </View>
+            <View style={styles.metricTexts}>
+              <Text style={styles.metricValue}>850</Text>
+              <Text style={styles.metricLabel}>Hectáreas totales</Text>
+            </View>
+          </View>
         </View>
 
-        <View style={styles.actions}>
-          <Button
-            label="Registrar Animal"
-            icon="plus"
-            fullWidth
+        {/* Quick Action Buttons */}
+        <View style={styles.quickActionsRow}>
+          <Pressable
+            style={[styles.actionBtn, styles.shadowPrimary]}
             onPress={() => router.push('/inventory/new')}
-          />
-          <Button
-            label="Registrar Perímetro"
-            icon="map-outline"
-            fullWidth
-            onPress={() => router.push('/map')}
-          />
+          >
+            <Plus size={18} color="#FFFFFF" />
+            <Text style={styles.actionBtnText}>Registrar Animal</Text>
+          </Pressable>
+
+          <Pressable
+            style={[styles.actionBtn, styles.shadowPrimary]}
+            onPress={() => router.push('/geofences/new')}
+          >
+            <Map size={18} color="#FFFFFF" />
+            <Text style={styles.actionBtnText}>Registrar Perímetro</Text>
+          </Pressable>
         </View>
 
-        <StatusSummary items={STATUS_SUMMARY} />
-
-        <Text style={styles.sectionTitle}>Actividad reciente</Text>
-        <View style={styles.feed}>
-          {RECENT_ACTIVITY.map((item) => (
-            <ActivityItem key={item.id} {...item} />
-          ))}
+        {/* Status Strip */}
+        <View style={styles.statusStrip}>
+          <View style={styles.statusBox}>
+            <Text style={styles.statusValue}>118</Text>
+            <Text style={styles.statusLabel}>En orden</Text>
+          </View>
+          <View style={[styles.statusBox, styles.alertStatusBox]}>
+            <Text style={[styles.statusValue, styles.alertText]}>2</Text>
+            <Text style={[styles.statusLabel, styles.alertText]}>Alertas</Text>
+          </View>
+          <View style={styles.statusBox}>
+            <Text style={styles.statusValue}>4</Text>
+            <Text style={styles.statusLabel}>Sin señal</Text>
+          </View>
         </View>
+
+        {/* Recent Activity */}
+        <View style={styles.activitySection}>
+          <Text style={styles.activityTitle}>Actividad reciente</Text>
+          <View style={styles.alertsList}>
+            {/* Alert 1 */}
+            <Pressable
+              style={[styles.alertListItem, styles.dangerAlertBg]}
+              onPress={() => router.push('/(tabs)/alerts')}
+            >
+              <View style={[styles.alertIconCircle, styles.dangerAlertIconBg]}>
+                <ShieldAlert size={18} color="#D32F2F" />
+              </View>
+              <View style={styles.alertContent}>
+                <Text style={styles.alertItemTitle}>SF-323 fuera del perímetro</Text>
+                <Text style={[styles.alertItemTime, styles.dangerText]}>Hace 15 min</Text>
+              </View>
+              <ChevronDown size={14} color="rgba(15, 15, 16, 0.3)" style={{ transform: [{ rotate: '-90deg' }] }} />
+            </Pressable>
+
+            {/* Alert 2 */}
+            <Pressable
+              style={[styles.alertListItem, styles.warningAlertBg]}
+              onPress={() => router.push('/(tabs)/alerts')}
+            >
+              <View style={[styles.alertIconCircle, styles.warningAlertIconBg]}>
+                <Battery size={18} color="#F59E0B" />
+              </View>
+              <View style={styles.alertContent}>
+                <Text style={styles.alertItemTitle}>TAG-4094 batería crítica: 12%</Text>
+                <Text style={[styles.alertItemTime, styles.warningText]}>Hace 1 hora</Text>
+              </View>
+              <ChevronDown size={14} color="rgba(15, 15, 16, 0.3)" style={{ transform: [{ rotate: '-90deg' }] }} />
+            </Pressable>
+
+            {/* Alert 3 */}
+            <Pressable
+              style={[styles.alertListItem, styles.infoAlertBg]}
+              onPress={() => router.push('/(tabs)/alerts')}
+            >
+              <View style={[styles.alertIconCircle, styles.infoAlertIconBg]}>
+                <Calendar size={18} color="#2563EB" />
+              </View>
+              <View style={styles.alertContent}>
+                <Text style={styles.alertItemTitle}>Vacunación antiparasitaria — mañana</Text>
+                <Text style={[styles.alertItemTime, styles.infoText]}>Recordatorio</Text>
+              </View>
+              <ChevronDown size={14} color="rgba(15, 15, 16, 0.3)" style={{ transform: [{ rotate: '-90deg' }] }} />
+            </Pressable>
+          </View>
+        </View>
+
       </ScrollView>
     </View>
   );
@@ -99,60 +142,231 @@ export function DashboardScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: '#FFFFFF',
   },
   content: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 40,
   },
-  header: {
+  headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: spacing.lg,
+    justifyContent: 'space-between',
+    marginBottom: 24,
+    gap: 12,
+  },
+  locationPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 48,
+    backgroundColor: '#F2F2F2',
+    borderWidth: 1,
+    borderColor: 'rgba(6, 35, 34, 0.1)',
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    gap: 8,
+  },
+  locationText: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#000000',
   },
   bell: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.full,
-    backgroundColor: colors.surface,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#F2F2F2',
+    borderWidth: 1,
+    borderColor: 'rgba(6, 35, 34, 0.1)',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
-    shadowColor: colors.shadow,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
   },
   bellDot: {
     position: 'absolute',
-    top: 11,
-    right: 12,
-    width: 9,
-    height: 9,
-    borderRadius: radius.full,
-    backgroundColor: colors.alert,
+    top: 10,
+    right: 10,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#D32F2F',
     borderWidth: 2,
-    borderColor: colors.surface,
+    borderColor: '#FFFFFF',
   },
-  metrics: {
+  metricsRow: {
     flexDirection: 'row',
-    gap: spacing.md,
-    marginBottom: spacing.lg,
+    gap: 12,
+    marginBottom: 20,
   },
-  actions: {
+  metricCard: {
+    flex: 1,
+    backgroundColor: '#F2F2F2',
+    borderWidth: 1,
+    borderColor: 'rgba(6, 35, 34, 0.1)',
+    borderRadius: 20,
+    padding: 20,
+    height: 130,
+    flexDirection: 'column',
+    justifyContent: 'space-between',
+  },
+  iconWrapper: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+  },
+  primaryIconBg: {
+    backgroundColor: 'rgba(125, 73, 28, 0.1)',
+  },
+  metricTexts: {
+    marginTop: 8,
+  },
+  metricValue: {
+    fontSize: 38,
+    fontWeight: '800',
+    color: '#000000',
+    letterSpacing: -1,
+    lineHeight: 38,
+  },
+  metricLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: 'rgba(15, 15, 16, 0.6)',
+    marginTop: 4,
+  },
+  quickActionsRow: {
     flexDirection: 'row',
-    gap: spacing.md,
-    marginBottom: spacing.lg,
+    gap: 12,
+    marginBottom: 24,
   },
-  sectionTitle: {
-    fontSize: 17,
+  actionBtn: {
+    flex: 1,
+    height: 56,
+    backgroundColor: '#7D491C',
+    borderRadius: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  shadowPrimary: {
+    shadowColor: '#7D491C',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  actionBtnText: {
+    color: '#FFFFFF',
+    fontSize: 14,
     fontWeight: '700',
-    color: colors.text,
-    marginBottom: spacing.md,
   },
-  feed: {
-    gap: spacing.sm,
+  statusStrip: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 24,
+  },
+  statusBox: {
+    flex: 1,
+    backgroundColor: '#F2F2F2',
+    borderWidth: 1,
+    borderColor: 'rgba(6, 35, 34, 0.1)',
+    borderRadius: 14,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  alertStatusBox: {
+    backgroundColor: '#FFEAE8',
+    borderColor: 'rgba(211, 47, 47, 0.1)',
+  },
+  statusValue: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#000000',
+    lineHeight: 20,
+  },
+  statusLabel: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: 'rgba(15, 15, 16, 0.6)',
+    marginTop: 4,
+  },
+  alertText: {
+    color: '#D32F2F',
+  },
+  activitySection: {
+    marginBottom: 8,
+  },
+  activityTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#000000',
+    marginBottom: 12,
+  },
+  alertsList: {
+    gap: 8,
+  },
+  alertListItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    gap: 12,
+  },
+  alertIconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  alertContent: {
+    flex: 1,
+  },
+  alertItemTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#000000',
+  },
+  alertItemTime: {
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  dangerAlertBg: {
+    backgroundColor: '#FFEAE8',
+    borderColor: 'rgba(211, 47, 47, 0.1)',
+  },
+  dangerAlertIconBg: {
+    backgroundColor: 'rgba(211, 47, 47, 0.12)',
+  },
+  dangerText: {
+    color: '#D32F2F',
+  },
+  warningAlertBg: {
+    backgroundColor: '#FEF3C7',
+    borderColor: 'rgba(245, 158, 11, 0.1)',
+  },
+  warningAlertIconBg: {
+    backgroundColor: 'rgba(245, 158, 11, 0.12)',
+  },
+  warningText: {
+    color: '#F59E0B',
+  },
+  infoAlertBg: {
+    backgroundColor: '#EFF6FF',
+    borderColor: 'rgba(37, 99, 235, 0.1)',
+  },
+  infoAlertIconBg: {
+    backgroundColor: 'rgba(37, 99, 235, 0.12)',
+  },
+  infoText: {
+    color: '#2563EB',
   },
 });

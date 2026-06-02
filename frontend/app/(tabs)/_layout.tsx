@@ -1,8 +1,12 @@
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors } from '@/constants/colors';
+import { useAppState } from '@/state/AppContext';
 
 export default function TabsLayout() {
+  const { session, hydrating } = useAppState();
+  if (!hydrating && !session) return <Redirect href="/(auth)/login" />;
+
   return (
     <Tabs
       screenOptions={{
@@ -12,28 +16,29 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: colors.tabBar,
           borderTopColor: colors.border,
-          height: 64,
-          paddingBottom: 8,
-          paddingTop: 8,
+          borderTopWidth: 1,
+          height: 72,
+          paddingBottom: 12,
+          paddingTop: 10,
         },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+        tabBarLabelStyle: { fontSize: 9, fontWeight: '700', letterSpacing: 0.5 },
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
           title: 'Inicio',
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="view-dashboard" size={size} color={color} />
+          tabBarIcon: ({ color }) => (
+            <MaterialCommunityIcons name="home" size={20} color={color} />
           ),
         }}
       />
       <Tabs.Screen
         name="inventory"
         options={{
-          title: 'Inventario',
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="clipboard-list" size={size} color={color} />
+          title: 'Listado',
+          tabBarIcon: ({ color }) => (
+            <MaterialCommunityIcons name="format-list-bulleted" size={20} color={color} />
           ),
         }}
       />
@@ -41,8 +46,8 @@ export default function TabsLayout() {
         name="map"
         options={{
           title: 'Mapa',
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="map-marker-radius" size={size} color={color} />
+          tabBarIcon: ({ color }) => (
+            <MaterialCommunityIcons name="map" size={20} color={color} />
           ),
         }}
       />
@@ -50,8 +55,8 @@ export default function TabsLayout() {
         name="alerts"
         options={{
           title: 'Alertas',
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="bell" size={size} color={color} />
+          tabBarIcon: ({ color }) => (
+            <MaterialCommunityIcons name="bell" size={20} color={color} />
           ),
         }}
       />
@@ -59,8 +64,8 @@ export default function TabsLayout() {
         name="settings"
         options={{
           title: 'Ajustes',
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="cog" size={size} color={color} />
+          tabBarIcon: ({ color }) => (
+            <MaterialCommunityIcons name="cog" size={20} color={color} />
           ),
         }}
       />

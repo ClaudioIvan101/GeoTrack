@@ -1,0 +1,4 @@
+Starting project at C:\Users\Usuario\Desktop\Y-Alerta\frontend
+Starting Metro Bundler
+warning: Bundler cache is empty, rebuilding (this may take a minute)
+CommandError: ngrok tunnel took too long to connect.

@@ -1,16 +1,24 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { colors, radius, spacing, shadow } from '@/constants/colors';
+import { colors, radius, spacing, shadow, typography } from '@/constants/colors';
+import { useAppState } from '@/state/AppContext';
 
 export const UserProfileCard = () => {
+  const { session } = useAppState();
+  const initials = (session?.fullName ?? 'OP')
+    .split(' ')
+    .map((part) => part.slice(0, 1).toUpperCase())
+    .join('')
+    .slice(0, 2);
+
   return (
     <View style={styles.container}>
       <View style={styles.avatar}>
-        <Text style={styles.avatarText}>GV</Text>
+        <Text style={styles.avatarText}>{initials}</Text>
       </View>
       <View>
-        <Text style={styles.name}>Gregorio Videla</Text>
-        <Text style={styles.role}>Dueño de Estancia · La Margarita</Text>
+        <Text style={styles.name}>{session?.fullName || 'Operador YALERTA'}</Text>
+        <Text style={styles.role}>Dueno de estancia - La Margarita</Text>
       </View>
     </View>
   );
@@ -24,6 +32,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     padding: spacing.lg,
     marginBottom: spacing.xl,
+    borderWidth: 1,
+    borderColor: `${colors.border}55`,
     ...shadow.card,
   },
   avatar: {
@@ -36,17 +46,17 @@ const styles = StyleSheet.create({
     marginRight: spacing.md,
   },
   avatarText: {
+    ...typography.bodyL,
     color: colors.white,
-    fontSize: 18,
     fontWeight: '700',
   },
   name: {
-    fontSize: 18,
+    ...typography.bodyL,
     fontWeight: '700',
     color: colors.text,
   },
   role: {
-    fontSize: 14,
+    ...typography.bodyS,
     color: colors.textMuted,
     marginTop: 2,
   },

@@ -26,6 +26,16 @@ const chipStyles = {
     border: colors.infoBorder,
     dot: colors.info,
   },
+  geocerca: {
+    bg: colors.alertSoft,
+    border: colors.alertBorder,
+    dot: colors.alert,
+  },
+  sensor: {
+    bg: colors.warningSoft,
+    border: colors.warningBorder,
+    dot: colors.warning,
+  },
 };
 
 export const FilterChip = ({ tipo, label, onPress, isActive }: FilterChipProps) => {

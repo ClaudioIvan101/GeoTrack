@@ -1,0 +1,9 @@
+Starting project at C:\Users\Usuario\Desktop\Y-Alerta\frontend
+Starting Metro Bundler
+warning: Bundler cache is empty, rebuilding (this may take a minute)
+The following packages should be updated for best compatibility with the installed expo version:
+  expo@54.0.34 - expected version: ~54.0.35
+  expo-router@6.0.23 - expected version: ~6.0.24
+Your project may not work correctly until you install the expected versions of the packages.
+Waiting on http://localhost:8081
+Logs for your project will appear below.
