@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Diccionario de Datos - Telemetría Ganadera</title>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        panel: '#0d0e12',
+                        card: '#13151a',
+                        border: '#1f242f',
+                        accent: '#3b82f6',
+                        keyPk: '#a855f7',
+                        keyFk: '#ec4899',
+                        geo: '#06b6d4',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #090a0f;
+            scrollbar-width: thin;
+            scrollbar-color: #1f242f #090a0f;
+        }
+        /* Custom scrollbar style */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #090a0f;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1f242f;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3b82f6;
+        }
+        .custom-glow {
+            box-shadow: 0 0 15px -3px rgba(59, 130, 246, 0.15);
+        }
+    </style>
+</head>
+<body class="text-zinc-200 antialiased font-sans min-h-screen">
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 bg-zinc-900 border border-emerald-500/30 text-emerald-400 px-4 py-3 rounded-xl shadow-2xl transition-all duration-300 transform translate-y-20 opacity-0 flex items-center space-x-2">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+        </svg>
+        <span id="toast-message" class="text-sm font-medium">Copiado al portapapeles</span>
+    </div>
+
+    <!-- Layout Container -->
+    <div class="flex flex-col min-h-screen">
+        
+        <!-- Header -->
+        <header class="border-b border-zinc-800 bg-panel/80 backdrop-blur-md sticky top-0 z-40">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex flex-col justify-center">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-3">
+                        <div class="p-2 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-xl shadow-lg">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
+                            </svg>
+                        </div>
+                        <div>
+                            <h1 class="text-xl font-bold text-white tracking-tight">Telemetría Ganadera</h1>
+                            <p class="text-xs text-zinc-400">Diccionario de Datos & Especificaciones Técnicas</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-2 bg-zinc-900 border border-zinc-800 rounded-xl p-1">
+                        <button onclick="switchTab('dictionary')" id="tab-btn-dictionary" class="tab-btn px-4 py-2 text-xs font-semibold rounded-lg bg-zinc-800 text-white transition-all">
+                            Diccionario
+                        </button>
+                        <button onclick="switchTab('relations')" id="tab-btn-relations" class="tab-btn px-4 py-2 text-xs font-semibold rounded-lg text-zinc-400 hover:text-white transition-all">
+                            Relaciones ER
+                        </button>
+                        <button onclick="switchTab('migrations')" id="tab-btn-migrations" class="tab-btn px-4 py-2 text-xs font-semibold rounded-lg text-zinc-400 hover:text-white transition-all">
+                            Migraciones Laravel
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Workspace -->
+        <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
+            
+            <!-- SECTION DICCIONARIO -->
+            <div id="section-dictionary" class="space-y-6">
+                <!-- Search & Filters -->
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
+                    <div class="md:col-span-3 relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-zinc-500">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                            </svg>
+                        </span>
+                        <input type="text" id="db-search" oninput="filterTables()" placeholder="Buscar tabla, campo, tipo de dato, enum o relación..." class="w-full bg-panel border border-zinc-800 rounded-xl py-3 pl-10 pr-4 text-sm text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-zinc-700 focus:ring-1 focus:ring-zinc-700 transition">
+                    </div>
+                    <div class="flex items-center justify-between md:justify-end space-x-2">
+                        <span id="tables-count" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400">
+                            11 Tablas
+                        </span>
+                        <button onclick="toggleAllAccordions(true)" class="text-xs hover:text-white text-zinc-400 px-2.5 py-1.5 rounded-lg hover:bg-zinc-900 border border-transparent hover:border-zinc-800 transition">
+                            Expandir Todo
+                        </button>
+                        <button onclick="toggleAllAccordions(false)" class="text-xs hover:text-white text-zinc-400 px-2.5 py-1.5 rounded-lg hover:bg-zinc-900 border border-transparent hover:border-zinc-800 transition">
+                            Colapsar Todo
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Main Content Area: Dictionary split or wide -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                    <!-- Quick Navigator List -->
+                    <aside class="lg:col-span-3 space-y-3 hidden lg:block sticky top-28 h-[calc(100vh-10rem)] overflow-y-auto pr-2">
+                        <div class="text-xs font-semibold text-zinc-500 uppercase tracking-wider px-2">Estructura Base</div>
+                        <nav class="space-y-1" id="sidebar-nav">
+                            <!-- Populated via Javascript -->
+                        </nav>
+                    </aside>
+
+                    <!-- Tables details list -->
+                    <section class="lg:col-span-9 space-y-6" id="tables-container">
+                        <!-- Populated via Javascript -->
+                    </section>
+                </div>
+            </div>
+
+            <!-- SECTION RELACIONES ER -->
+            <div id="section-relations" class="hidden space-y-6">
+                <div class="p-6 bg-panel border border-zinc-800 rounded-2xl">
+                    <h2 class="text-lg font-bold text-white mb-2">Modelo de Entidad-Relación</h2>
+                    <p class="text-sm text-zinc-400 mb-6">Detalle interactivo de la cardinalidad de datos del sistema ganadero y su trazabilidad.</p>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="relations-container">
+                        <!-- Populated via JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- SECTION MIGRACIONES LARAVEL -->
+            <div id="section-migrations" class="hidden space-y-6">
+                <div class="p-6 bg-panel border border-zinc-800 rounded-2xl">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <h2 class="text-lg font-bold text-white">Orden Cronológico de Migraciones</h2>
+                            <p class="text-sm text-zinc-400">Es indispensable seguir este orden en Laravel para respetar las restricciones de claves foráneas.</p>
+                        </div>
+                        <span class="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-950 text-emerald-400 border border-emerald-500/20">Secuencia Válida</span>
+                    </div>
+
+                    <div class="relative pl-6 border-l border-zinc-800 space-y-8 my-8 ml-4" id="migrations-container">
+                        <!-- Populated via JS -->
+                    </div>
+                </div>
+            </div>
+
+        </main>
+
+        <!-- Footer -->
+        <footer class="border-t border-zinc-800 bg-panel py-6 mt-12 text-center text-xs text-zinc-500">
+            <div class="max-w-7xl mx-auto px-4">
+                <p>© 2026 Telemetría Ganadera - Diseñado para una perfecta legibilidad técnica.</p>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Data Engine Javascript -->
+    <script>
+        // Raw Data structured for frontend consumption (Exact attributes and types preserved)
+        const schemaData = [
+            {
+                table: "usuarios",
+                description: "Registro de usuarios con autenticación y perfiles de permisos asignados.",
+                columns: [
+                    { name: "id", type: "bigint o uuid", notes: "Identificador único de la cuenta", pk: true },
+                    { name: "nombre", type: "string", notes: "Nombre completo del usuario" },
+                    { name: "email", type: "string", notes: "Correo electrónico único de ingreso" },
+                    { name: "password", type: "string", notes: "Contraseña encriptada para autenticación" },
+                    { name: "rol", type: "enum('dueno','admin','operador','visor')", notes: "Perfil de acceso asignado por defecto", enum: ['dueno','admin','operador','visor'] },
+                    { name: "activo", type: "boolean", notes: "Estado de habilitación en el sistema" },
+                    { name: "created_at", type: "timestamp", notes: "Marca de tiempo de creación" },
+                    { name: "updated_at", type: "timestamp", notes: "Marca de tiempo de última actualización" }
+                ]
+            },
+            {
+                table: "estancias",
+                description: "Establecimientos rurales donde residen los animales y dispositivos.",
+                columns: [
+                    { name: "id", type: "bigint o uuid", notes: "Identificador único del predio", pk: true },
+                    { name: "nombre", type: "string", notes: "Nombre de fantasía de la estancia" },
+                    { name: "descripcion", type: "text", notes: "Detalle adicional o información del campo", nullable: true },
+                    { name: "ubicacion_referencia", type: "string", notes: "Dirección, paraje o referencia vial de acceso", nullable: true },
+                    { name: "lat_centro", type: "decimal(10,7)", notes: "Coordenada latitud para centrar el mapa", nullable: true },
+                    { name: "lng_centro", type: "decimal(10,7)", notes: "Coordenada longitud para centrar el mapa", nullable: true },
+                    { name: "activo", type: "boolean", notes: "Indica si la estancia está operativa en la app" },
+                    { name: "created_at", type: "timestamp", notes: "Fecha de alta en el sistema" },
+                    { name: "updated_at", type: "timestamp", notes: "Fecha de última modificación" }
+                ]
+            },
+            {
+                table: "estancia_usuario",
+                description: "Tabla intermedia para la asignación de usuarios a estancias con roles específicos.",
+                columns: [
+                    { name: "id", type: "bigint o uuid", notes: "Identificador único de la asignación", pk: true },
+                    { name: "estancia_id", type: "foreignId o uuid", notes: "Referencia a estancias", fk: "estancias" },
+                    { name: "usuario_id", type: "foreignId o uuid", notes: "Referencia a usuarios", fk: "usuarios" },
+                    { name: "rol", type: "enum('dueno','admin','operador','visor')", notes: "Rol de acceso específico dentro de esta estancia", enum: ['dueno','admin','operador','visor'] },
+                    { name: "created_at", type: "timestamp", notes: "Fecha de vinculación" },
+                    { name: "updated_at", type: "timestamp", notes: "Fecha de edición de permisos" }
+                ]
+            },
+            {
+                table: "animales",
+                description: "Catálogo de ganado individualizado perteneciente a una estancia.",
+                columns: [
+                    { name: "id", type: "bigint o uuid", notes: "Identificador único del animal", pk: true },
+                    { name: "estancia_id", type: "foreignId o uuid", notes: "Estancia a la cual pertenece", fk: "estancias" },
+                    { name: "caravana", type: "string", notes: "Identificación oficial física (caravana plástica/RFID)" },
+                    { name: "nombre", type: "string", notes: "Nombre o apodo coloquial del animal", nullable: true },
+                    { name: "categoria", type: "enum('vaca','vaquillona','ternero','toro','novillo')", notes: "Clasificación por edad y reproducción", enum: ['vaca','vaquillona','ternero','toro','novillo'] },
+                    { name: "raza", type: "string", notes: "Raza predominante (ej. Angus, Hereford)", nullable: true },
+                    { name: "sexo", type: "enum('hembra','macho')", notes: "Sexo del espécimen", enum: ['hembra','macho'], nullable: true },
+                    { name: "peso_kg", type: "decimal(8,2)", notes: "Peso de registro actual en kilogramos", nullable: true },
+                    { name: "estado", type: "enum('activo','vendido','muerto','extraviado')", notes: "Estado de vigencia en el campo", enum: ['activo','vendido','muerto','extraviado'] },
+                    { name: "observaciones", type: "text", notes: "Notas sanitarias, de comportamiento o herencia", nullable: true },
+                    { name: "created_at", type: "timestamp", notes: "Fecha de registro del animal" },
+                    { name: "updated_at", type: "timestamp", notes: "Fecha de última edición" }
+                ]
+            },
+            {
+                table: "dispositivos",
+                description: "Equipos de telemetría y geolocalización disponibles en la estancia.",
+                columns: [
+                    { name: "id", type: "bigint o uuid", notes: "ID interno del hardware", pk: true },
+                    { name: "estancia_id", type: "foreignId o uuid", notes: "Estancia donde se inventaría el dispositivo", fk: "estancias" },
+                    { name: "codigo", type: "string", notes: "Código serial o identificador de hardware único (IMEI, DevEUI)" },
+                    { name: "tipo", type: "enum('collar','celular_simulador','gateway')", notes: "Clasificación física del dispositivo", enum: ['collar','celular_simulador','gateway'] },
+                    { name: "fuente_datos", type: "enum('simulada_celular','simulada_json','simulada_script','real_lora')", notes: "Protocolo técnico de envío de señal", enum: ['simulada_celular','simulada_json','simulada_script','real_lora'] },
+                    { name: "bateria_pct", type: "decimal(5,2)", notes: "Porcentaje remanente de energía en batería", nullable: true },
+                    { name: "estado", type: "enum('activo','inactivo','mantenimiento')", notes: "Vigencia de transmisión actual", enum: ['activo','inactivo','mantenimiento'] },
+                    { name: "ultima_senal_at", type: "timestamp", notes: "Último reporte de señal de red o telemetría", nullable: true },
+                    { name: "metadata", type: "jsonb", notes: "Información técnica extendida del proveedor", nullable: true },
+                    { name: "created_at", type: "timestamp", notes: "Fecha de alta del hardware" },
+                    { name: "updated_at", type: "timestamp", notes: "Fecha de última reconfiguración" }
+                ]
+            },
+            {
+                table: "asignaciones_animal_dispositivo",
+                description: "Historial de emparejamientos temporales entre animales y collares/dispositivos.",
+                columns: [
+                    { name: "id", type: "bigint o uuid", notes: "Identificador único de la asignación", pk: true },
+                    { name: "animal_id", type: "foreignId o uuid", notes: "Ganado asignado", fk: "animales" },
+                    { name: "dispositivo_id", type: "foreignId o uuid", notes: "Dispositivo físico colocado", fk: "dispositivos" },
+                    { name: "fecha_inicio", type: "timestamp", notes: "Fecha de instalación o encendido del dispositivo" },
+                    { name: "fecha_fin", type: "timestamp", notes: "Fecha de retiro o desactivación", nullable: true },
+                    { name: "activa", type: "boolean", notes: "Determina si el emparejamiento sigue vigente" },
+                    { name: "created_at", type: "timestamp", notes: "Fecha de registro" },
+                    { name: "updated_at", type: "timestamp", notes: "Fecha de última modificación" }
+                ]
+            },
+            {
+                table: "potreros",
+                description: "Delimitaciones espaciales (pasturas, potreros) pertenecientes a una estancia.",
+                columns: [
+                    { name: "id", type: "bigint o uuid", notes: "Identificador del área", pk: true },
+                    { name: "estancia_id", type: "foreignId o uuid", notes: "Estancia a la que pertenece el potrero", fk: "estancias" },
+                    { name: "nombre", type: "string", notes: "Denominación del potrero (ej: 'Potrero del Bajo')" },
+                    { name: "descripcion", type: "text", notes: "Detalle del tipo de forraje, estado o rinde", nullable: true },
+                    { name: "geom", type: "geometry(POLYGON, 4326)", notes: "Geometría espacial del polígono delimitado", spatial: true },
+                    { name: "activo", type: "boolean", notes: "Si está habilitado para pastoreo" },
+                    { name: "created_at", type: "timestamp", notes: "Fecha de creación del polígono" },
+                    { name: "updated_at", type: "timestamp", notes: "Fecha de última alteración de límites" }
+                ]
+            },
+            {
+                table: "puntos_telemetria",
+                description: "Registro masivo de coordenadas GPS y estado captado de los sensores.",
+                columns: [
+                    { name: "id", type: "bigint o uuid", notes: "ID secuencial del paquete", pk: true },
+                    { name: "estancia_id", type: "foreignId o uuid", notes: "Ubicación del evento", fk: "estancias" },
+                    { name: "animal_id", type: "foreignId o uuid", notes: "Animal monitoreado", fk: "animales" },
+                    { name: "dispositivo_id", type: "foreignId o uuid", notes: "Dispositivo emisor", fk: "dispositivos" },
+                    { name: "fecha_hora_registro", type: "timestamp", notes: "Fecha y hora provista por el GPS" },
+                    { name: "geom", type: "geometry(POINT, 4326)", notes: "Punto de ubicación espacial mapeado", spatial: true },
+                    { name: "lat", type: "decimal(10,7)", notes: "Latitud en formato numérico compatible" },
+                    { name: "lng", type: "decimal(10,7)", notes: "Longitud en formato numérico compatible" },
+                    { name: "bateria_pct", type: "decimal(5,2)", notes: "Nivel de batería reportado en el paquete", nullable: true },
+                    { name: "velocidad_mps", type: "decimal(8,2)", notes: "Velocidad de traslación en metros por segundo", nullable: true },
+                    { name: "rumbo_deg", type: "decimal(6,2)", notes: "Orientación del desplazamiento en grados (0-360)", nullable: true },
+                    { name: "fuente_datos", type: "enum('simulada_celular','simulada_json','simulada_script','real_lora')", notes: "Método de ingesta del dato", enum: ['simulada_celular','simulada_json','simulada_script','real_lora'] },
+                    { name: "payload", type: "jsonb", notes: "Trama hexadecimal o JSON completa recibida del gateway", nullable: true },
+                    { name: "created_at", type: "timestamp", notes: "Fecha de guardado en el servidor" }
+                ]
+            },
+            {
+                table: "posiciones_actuales_animales",
+                description: "Tabla optimizada para almacenar de forma veloz la última ubicación conocida por cada animal.",
+                columns: [
+                    { name: "id", type: "bigint o uuid", notes: "Identificador del registro", pk: true },
+                    { name: "animal_id", type: "foreignId o uuid", notes: "Animal asociado", fk: "animales" },
+                    { name: "punto_telemetria_id", type: "foreignId o uuid", notes: "Punto de origen de la posición", fk: "puntos_telemetria" },
+                    { name: "potrero_id", type: "foreignId o uuid", notes: "Potrero detectado para geocercas", fk: "potreros", nullable: true },
+                    { name: "fecha_hora_registro", type: "timestamp", notes: "Última fecha de actualización en tiempo real" },
+                    { name: "geom", type: "geometry(POINT, 4326)", notes: "Coordenada espacial rápida de mapeo", spatial: true },
+                    { name: "lat", type: "decimal(10,7)", notes: "Latitud actual" },
+                    { name: "lng", type: "decimal(10,7)", notes: "Longitud actual" },
+                    { name: "bateria_pct", type: "decimal(5,2)", notes: "Carga del collar", nullable: true },
+                    { name: "esta_dentro_potrero", type: "boolean", notes: "Estado lógico de pertenencia a un polígono" },
+                    { name: "created_at", type: "timestamp", notes: "Fecha de generación" },
+                    { name: "updated_at", type: "timestamp", notes: "Fecha de última actualización" }
+                ]
+            },
+            {
+                table: "alertas",
+                description: "Alarmas e incidentes disparados automáticamente por geocercas, salud o baterías bajas.",
+                columns: [
+                    { name: "id", type: "bigint o uuid", notes: "Identificador del incidente", pk: true },
+                    { name: "estancia_id", type: "foreignId o uuid", notes: "Estancia involucrada", fk: "estancias" },
+                    { name: "animal_id", type: "foreignId o uuid", notes: "Animal que disparó la alerta", fk: "animales", nullable: true },
+                    { name: "dispositivo_id", type: "foreignId o uuid", notes: "Sensor involucrado", fk: "dispositivos", nullable: true },
+                    { name: "potrero_id", type: "foreignId o uuid", notes: "Límite perimetral excedido", fk: "potreros", nullable: true },
+                    { name: "tipo", type: "enum('salida_geocerca','bateria_baja','sin_senal','sanitaria')", notes: "Motivo del disparo de la alerta", enum: ['salida_geocerca','bateria_baja','sin_senal','sanitaria'] },
+                    { name: "severidad", type: "enum('info','advertencia','critica')", notes: "Nivel de gravedad de la situación", enum: ['info','advertencia','critica'] },
+                    { name: "estado", type: "enum('abierta','reconocida','cerrada')", notes: "Flujo de resolución", enum: ['abierta','reconocida','cerrada'] },
+                    { name: "titulo", type: "string", notes: "Encabezado rápido descriptivo" },
+                    { name: "mensaje", type: "text", notes: "Texto extendido detallando el inconveniente" },
+                    { name: "fecha_hora_apertura", type: "timestamp", notes: "Instante de creación de la alerta" },
+                    { name: "fecha_hora_reconocimiento", type: "timestamp", notes: "Instante en que el operador tomó conocimiento", nullable: true },
+                    { name: "fecha_hora_cierre", type: "timestamp", notes: "Instante en que se solucionó el incidente", nullable: true },
+                    { name: "metadata", type: "jsonb", notes: "Variables adicionales capturadas en el incidente", nullable: true },
+                    { name: "created_at", type: "timestamp", notes: "Fecha de creación interna" },
+                    { name: "updated_at", type: "timestamp", notes: "Fecha de actualización interna" }
+                ]
+            },
+            {
+                table: "simulaciones",
+                description: "Configuración de escenarios virtuales para simulación de trayectorias e ingesta.",
+                columns: [
+                    { name: "id", type: "bigint o uuid", notes: "Identificador del escenario", pk: true },
+                    { name: "estancia_id", type: "foreignId o uuid", notes: "Estancia sobre la cual se simulará", fk: "estancias" },
+                    { name: "nombre", type: "string", notes: "Nombre del escenario configurado" },
+                    { name: "tipo", type: "enum('celular','json','script')", notes: "Tipo de controlador emulador de datos", enum: ['celular','json','script'] },
+                    { name: "estado", type: "enum('borrador','ejecutando','pausada','finalizada')", notes: "Estado operativo del motor de simulación", enum: ['borrador','ejecutando','pausada','finalizada'] },
+                    { name: "configuracion", type: "jsonb", notes: "Parámetros como cantidad de animales, intervalos, ruidos", nullable: true },
+                    { name: "fecha_hora_inicio", type: "timestamp", notes: "Fecha planificada de inicio del envío", nullable: true },
+                    { name: "fecha_hora_fin", type: "timestamp", notes: "Fecha límite de finalización programada", nullable: true },
+                    { name: "created_at", type: "timestamp", notes: "Fecha de creación" },
+                    { name: "updated_at", type: "timestamp", notes: "Última fecha de configuración modificada" }
+                ]
+            }
+        ];
+
+        // ER Relations mapping (Exact matches)
+        const relationsData = [
+            { parent: "usuarios", child: "estancias", type: "N:M", via: "estancia_usuario" },
+            { parent: "estancias", child: "animales", type: "1:N" },
+            { parent: "estancias", child: "dispositivos", type: "1:N" },
+            { parent: "estancias", child: "potreros", type: "1:N" },
+            { parent: "estancias", child: "puntos_telemetria", type: "1:N" },
+            { parent: "estancias", child: "alertas", type: "1:N" },
+            { parent: "estancias", child: "simulaciones", type: "1:N" },
+            { parent: "animales", child: "asignaciones_animal_dispositivo", type: "1:N" },
+            { parent: "dispositivos", child: "asignaciones_animal_dispositivo", type: "1:N" },
+            { parent: "animales", child: "puntos_telemetria", type: "1:N" },
+            { parent: "dispositivos", child: "puntos_telemetria", type: "1:N" },
+            { parent: "animales", child: "posiciones_actuales_animales", type: "1:1" },
+            { parent: "animales", child: "alertas", type: "1:N" },
+            { parent: "dispositivos", child: "alertas", type: "1:N" },
+            { parent: "potreros", child: "alertas", type: "1:N" },
+            { parent: "potreros", child: "posiciones_actuales_animales", type: "1:N", nullable: true },
+            { parent: "puntos_telemetria", child: "posiciones_actuales_animales", type: "1:1" }
+        ];
+
+        // Migration sequence
+        const migrationSequence = [
+            "create_usuarios_table",
+            "create_estancias_table",
+            "create_estancia_usuario_table",
+            "create_animales_table",
+            "create_dispositivos_table",
+            "create_asignaciones_animal_dispositivo_table",
+            "create_potreros_table",
+            "create_puntos_telemetria_table",
+            "create_posiciones_actuales_animales_table",
+            "create_alertas_table",
+            "create_simulaciones_table"
+        ];
+
+        // Initialize App
+        document.addEventListener("DOMContentLoaded", () => {
+            renderSidebar();
+            renderTables();
+            renderRelations();
+            renderMigrations();
+        });
+
+        // Copy Clipboard Helper
+        function copyText(text, message = "Copiado al portapapeles") {
+            // Safe copy fallback for iframe/sandboxed environments
+            const textArea = document.createElement("textarea");
+            textArea.value = text;
+            textArea.style.top = "0";
+            textArea.style.left = "0";
+            textArea.style.position = "fixed";
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+            try {
+                document.execCommand('copy');
+                showToast(message);
+            } catch (err) {
+                console.error('Error al intentar copiar al portapapeles: ', err);
+            }
+            document.body.removeChild(textArea);
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById("toast");
+            const toastMsg = document.getElementById("toast-message");
+            toastMsg.textContent = message;
+            toast.classList.remove("translate-y-20", "opacity-0");
+            toast.classList.add("translate-y-0", "opacity-100");
+            setTimeout(() => {
+                toast.classList.remove("translate-y-0", "opacity-100");
+                toast.classList.add("translate-y-20", "opacity-0");
+            }, 2500);
+        }
+
+        // Render Sidebar links
+        function renderSidebar() {
+            const sidebar = document.getElementById("sidebar-nav");
+            sidebar.innerHTML = "";
+            schemaData.forEach(item => {
+                sidebar.innerHTML += `
+                    <a href="#table-${item.table}" class="group flex items-center justify-between px-3 py-2 text-xs font-medium text-zinc-400 rounded-lg hover:bg-zinc-900/60 hover:text-white transition-all">
+                        <span class="truncate font-mono">${item.table}</span>
+                        <span class="text-[10px] bg-zinc-800 text-zinc-500 px-1.5 py-0.5 rounded font-sans group-hover:bg-zinc-700 group-hover:text-zinc-300">${item.columns.length}</span>
+                    </a>
+                `;
+            });
+        }
+
+        // Render Data Dictionary tables
+        function renderTables() {
+            const container = document.getElementById("tables-container");
+            container.innerHTML = "";
+
+            schemaData.forEach((table, index) => {
+                let columnsHtml = "";
+                
+                table.columns.forEach(col => {
+                    const isPk = col.pk ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-950 text-purple-400 border border-purple-500/20 mr-1.5">PK</span>` : '';
+                    const isFk = col.fk ? `
+                        <a href="#table-${col.fk}" class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-pink-950 text-pink-400 border border-pink-500/20 hover:bg-pink-900 mr-1.5 transition">
+                            FK ➔ ${col.fk}
+                        </a>
+                    ` : '';
+                    const isNullable = col.nullable ? `<span class="text-[10px] px-1.5 py-0.5 font-medium rounded bg-zinc-800 text-zinc-500 border border-zinc-700/50">Nullable</span>` : '<span class="text-[9px] px-1.5 py-0.5 text-zinc-600">Not Null</span>';
+                    const isSpatial = col.spatial ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-cyan-950 text-cyan-400 border border-cyan-500/20"><svg class="w-2.5 h-2.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>GIS</span>` : '';
+                    
+                    // Style Types nicely
+                    let typeColor = "text-zinc-300";
+                    if (col.type.includes("bigint") || col.type.includes("uuid")) typeColor = "text-purple-400 font-semibold";
+                    else if (col.type.includes("enum")) typeColor = "text-yellow-400 font-mono";
+                    else if (col.type.includes("decimal")) typeColor = "text-orange-400";
+                    else if (col.type.includes("geometry")) typeColor = "text-cyan-400";
+                    else if (col.type === "timestamp") typeColor = "text-sky-400";
+                    else if (col.type === "boolean") typeColor = "text-emerald-400";
+
+                    // Enums badge list
+                    let enumBadges = "";
+                    if (col.enum) {
+                        enumBadges = `<div class="mt-1 flex flex-wrap gap-1">`;
+                        col.enum.forEach(e => {
+                            enumBadges += `<span class="text-[10px] px-1.5 py-0.2 bg-zinc-900 border border-zinc-800 text-zinc-400 rounded-md font-mono">'${e}'</span>`;
+                        });
+                        enumBadges += `</div>`;
+                    }
+
+                    columnsHtml += `
+                        <tr class="border-b border-zinc-850 hover:bg-zinc-900/20 transition-all">
+                            <td class="px-4 py-3.5 align-top">
+                                <div class="flex items-center justify-between">
+                                    <div class="flex items-center space-x-1.5">
+                                        <span class="font-mono text-sm font-bold text-white tracking-wide select-all">${col.name}</span>
+                                        <button onclick="copyText('${col.name}', 'Campo copiado: ${col.name}')" class="text-zinc-600 hover:text-zinc-400 p-0.5 transition" title="Copiar nombre de columna">
+                                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+                                        </button>
+                                    </div>
+                                    <div class="flex items-center space-x-1">
+                                        ${isPk}
+                                        ${isFk}
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-4 py-3.5 align-top">
+                                <span class="text-xs font-mono px-2 py-0.5 bg-zinc-900/60 border border-zinc-800 rounded-md ${typeColor}">${col.type}</span>
+                                ${enumBadges}
+                            </td>
+                            <td class="px-4 py-3.5 align-top text-center">
+                                ${isNullable}
+                                ${isSpatial}
+                            </td>
+                            <td class="px-4 py-3.5 align-top">
+                                <p class="text-xs text-zinc-400 font-medium leading-relaxed">${col.notes}</p>
+                            </td>
+                        </tr>
+                    `;
+                });
+
+                container.innerHTML += `
+                    <div id="table-${table.table}" class="table-card bg-panel border border-zinc-800 rounded-2xl overflow-hidden shadow-2xl transition-all duration-300 custom-glow">
+                        <!-- Table Header Block -->
+                        <div class="p-5 border-b border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-zinc-900/40">
+                            <div>
+                                <div class="flex items-center space-x-2">
+                                    <span class="p-1 bg-zinc-800 rounded text-zinc-400">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                                        </svg>
+                                    </span>
+                                    <h3 class="text-lg font-bold text-white tracking-tight font-mono select-all">${table.table}</h3>
+                                    <button onclick="copyText('${table.table}', 'Nombre de tabla copiado: ${table.table}')" class="text-zinc-600 hover:text-zinc-400 p-0.5 transition" title="Copiar nombre de tabla">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+                                    </button>
+                                </div>
+                                <p class="text-xs text-zinc-400 mt-1 leading-relaxed">${table.description}</p>
+                            </div>
+                            <div class="flex items-center space-x-3 self-start sm:self-center">
+                                <span class="text-xs text-zinc-500 font-mono bg-zinc-900 px-2 py-1 rounded border border-zinc-800">${table.columns.length} campos</span>
+                                <button onclick="toggleTableCollapse('${table.table}')" class="p-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-400 transition" id="btn-collapse-${table.table}">
+                                    <svg class="w-4 h-4 transform transition-transform duration-200" id="icon-collapse-${table.table}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Table Fields Block -->
+                        <div class="overflow-x-auto transition-all duration-300" id="fields-block-${table.table}">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-zinc-950/80 border-b border-zinc-800 text-[11px] font-bold text-zinc-400 uppercase tracking-wider">
+                                        <th class="px-4 py-3">Campo</th>
+                                        <th class="px-4 py-3">Tipo de dato</th>
+                                        <th class="px-4 py-3 text-center">Nulabilidad / GIS</th>
+                                        <th class="px-4 py-3">Detalle / Descripción técnica</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${columnsHtml}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        // Toggle Expand/Collapse of single table
+        function toggleTableCollapse(tableName) {
+            const block = document.getElementById(`fields-block-${tableName}`);
+            const icon = document.getElementById(`icon-collapse-${tableName}`);
+            if (block.classList.contains("hidden")) {
+                block.classList.remove("hidden");
+                icon.classList.remove("-rotate-90");
+            } else {
+                block.classList.add("hidden");
+                icon.classList.add("-rotate-90");
+            }
+        }
+
+        // Toggle all tables
+        function toggleAllAccordions(expand) {
+            schemaData.forEach(table => {
+                const block = document.getElementById(`fields-block-${table.table}`);
+                const icon = document.getElementById(`icon-collapse-${table.table}`);
+                if (expand) {
+                    block.classList.remove("hidden");
+                    icon.classList.remove("-rotate-90");
+                } else {
+                    block.classList.add("hidden");
+                    icon.classList.add("-rotate-90");
+                }
+            });
+        }
+
+        // Realtime Search and Filter
+        function filterTables() {
+            const query = document.getElementById("db-search").value.toLowerCase();
+            const cards = document.getElementsByClassName("table-card");
+            let visibleCount = 0;
+
+            schemaData.forEach((table, index) => {
+                const card = cards[index];
+                
+                // Matches table name or description
+                const matchesTable = table.table.toLowerCase().includes(query) || table.description.toLowerCase().includes(query);
+                
+                // Matches any column properties
+                const matchesCol = table.columns.some(col => 
+                    col.name.toLowerCase().includes(query) || 
+                    col.type.toLowerCase().includes(query) || 
+                    col.notes.toLowerCase().includes(query) ||
+                    (col.fk && col.fk.toLowerCase().includes(query)) ||
+                    (col.enum && col.enum.some(e => e.toLowerCase().includes(query)))
+                );
+
+                if (matchesTable || matchesCol) {
+                    card.classList.remove("hidden");
+                    visibleCount++;
+                    // If matched by col properties but not table itself, auto-expand the card to show matching fields
+                    if (matchesCol && !matchesTable) {
+                        const block = document.getElementById(`fields-block-${table.table}`);
+                        const icon = document.getElementById(`icon-collapse-${table.table}`);
+                        block.classList.remove("hidden");
+                        icon.classList.remove("-rotate-90");
+                    }
+                } else {
+                    card.classList.add("hidden");
+                }
+            });
+
+            document.getElementById("tables-count").textContent = `${visibleCount} de 11 Tablas`;
+        }
+
+        // Switch active tab view
+        function switchTab(tabName) {
+            // Update buttons
+            document.querySelectorAll(".tab-btn").forEach(btn => {
+                btn.classList.remove("bg-zinc-800", "text-white");
+                btn.classList.add("text-zinc-400");
+            });
+            document.getElementById(`tab-btn-${tabName}`).classList.remove("text-zinc-400");
+            document.getElementById(`tab-btn-${tabName}`).classList.add("bg-zinc-800", "text-white");
+
+            // Update sections
+            document.getElementById("section-dictionary").classList.add("hidden");
+            document.getElementById("section-relations").classList.add("hidden");
+            document.getElementById("section-migrations").classList.add("hidden");
+
+            document.getElementById(`section-${tabName}`).classList.remove("hidden");
+        }
+
+        // Render ER relationships
+        function renderRelations() {
+            const container = document.getElementById("relations-container");
+            container.innerHTML = "";
+
+            relationsData.forEach(rel => {
+                const typeStyle = rel.type === "1:1" 
+                    ? "bg-amber-950 text-amber-400 border-amber-500/20" 
+                    : rel.type === "1:N" 
+                        ? "bg-emerald-950 text-emerald-400 border-emerald-500/20" 
+                        : "bg-purple-950 text-purple-400 border-purple-500/20";
+
+                const viaBadge = rel.via 
+                    ? `<div class="mt-2 text-[11px] font-mono bg-zinc-900 border border-zinc-800 rounded p-1 text-zinc-400 text-center">Mediante: <strong>${rel.via}</strong></div>` 
+                    : '';
+
+                const nullableBadge = rel.nullable 
+                    ? `<span class="text-[10px] bg-zinc-800 border border-zinc-700 text-zinc-500 rounded px-1 ml-1.5 font-sans">Opcional</span>`
+                    : '';
+
+                container.innerHTML += `
+                    <div class="p-4 bg-zinc-900/50 border border-zinc-800 rounded-xl flex flex-col justify-between hover:border-zinc-700 transition">
+                        <div>
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="px-2 py-0.5 rounded text-xs font-bold font-mono border ${typeStyle}">${rel.type}</span>
+                                ${nullableBadge}
+                            </div>
+                            <div class="flex items-center justify-between font-mono text-xs">
+                                <a href="#table-${rel.parent}" onclick="switchTab('dictionary')" class="text-zinc-200 hover:text-blue-400 transition font-bold py-1 px-2 rounded bg-zinc-950 border border-zinc-800">${rel.parent}</a>
+                                <span class="text-zinc-600 font-bold">➔</span>
+                                <a href="#table-${rel.child}" onclick="switchTab('dictionary')" class="text-zinc-200 hover:text-blue-400 transition font-bold py-1 px-2 rounded bg-zinc-950 border border-zinc-800">${rel.child}</a>
+                            </div>
+                            ${viaBadge}
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        // Render Laravel sequence
+        function renderMigrations() {
+            const container = document.getElementById("migrations-container");
+            container.innerHTML = "";
+
+            migrationSequence.forEach((step, index) => {
+                const num = String(index + 1).padStart(2, '0');
+                const cleanTableName = step.replace("create_", "").replace("_table", "");
+                
+                container.innerHTML += `
+                    <div class="relative pl-8 group">
+                        <!-- Bullet point marker -->
+                        <span class="absolute left-0 top-1.5 flex h-4 w-4 -translate-x-1/2 items-center justify-center rounded-full border border-zinc-800 bg-zinc-950 ring-4 ring-zinc-950 group-hover:border-zinc-500 transition-all">
+                            <span class="h-1.5 w-1.5 rounded-full bg-blue-500"></span>
+                        </span>
+                        
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-4 bg-zinc-900/30 border border-zinc-850 rounded-xl hover:border-zinc-800 hover:bg-zinc-900/50 transition">
+                            <div class="flex items-center space-x-3">
+                                <span class="font-mono text-xs text-zinc-500 font-bold">${num}</span>
+                                <span class="font-mono text-sm font-semibold text-zinc-200">${step}.php</span>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <a href="#table-${cleanTableName}" onclick="switchTab('dictionary')" class="text-[11px] bg-zinc-950 border border-zinc-800 hover:border-zinc-700 text-zinc-400 hover:text-white px-2.5 py-1 rounded font-mono transition">
+                                    Ver Estructura
+                                </a>
+                                <button onclick="copyText('${step}', 'Migración copiada: ${step}')" class="text-zinc-500 hover:text-zinc-300 p-1 rounded bg-zinc-950/50 border border-zinc-850 hover:border-zinc-800 transition" title="Copiar nombre">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+    </script>
+</body>
+</html>
