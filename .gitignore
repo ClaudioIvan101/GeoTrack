@@ -5,3 +5,5 @@ backend/node_modules
 dist
 build
 backend/dist
+frontend/.env
+backend/.env

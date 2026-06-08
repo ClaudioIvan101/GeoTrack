@@ -1,14 +1,40 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
+
+import { apiGet } from '@/api/client';
 import { colors } from '@/constants/colors';
 
-export interface MapAnimal {
-  id: string;
+type BackendTrackingAnimal = {
+  id: number | string;
   nombre: string;
+  caravana?: string;
+  estado: 'ok' | 'alerta' | 'sin_senal' | 'bateria';
+  bateria?: number | null;
+  potrero?: string | null;
+  ultimaLectura?: string | null;
   coordenadas: {
     latitude: number;
     longitude: number;
   };
-  estado: 'ok' | 'alerta' | 'sin_señal';
+};
+
+type BackendTrackingPotrero = {
+  id: number | string;
+  nombre: string;
+  vertices: Array<{ lat: number; lng: number }>;
+};
+
+type BackendTrackingResponse = {
+  animales: BackendTrackingAnimal[];
+  potreros: BackendTrackingPotrero[];
+  criticalAlert: {
+    id: number | string;
+    mensaje: string;
+    tipo: 'peligro' | 'advertencia';
+  } | null;
+};
+
+export interface MapAnimal extends BackendTrackingAnimal {
+  id: string;
   color: string;
 }
 
@@ -19,62 +45,68 @@ export interface MapPotrero {
   color: string;
 }
 
+const colorForAnimal = (estado: BackendTrackingAnimal['estado']) => {
+  if (estado === 'alerta') return colors.alert;
+  if (estado === 'bateria') return colors.warning;
+  if (estado === 'sin_senal') return '#9A8B7E';
+  return colors.success;
+};
+
 export const useMapData = () => {
   const [animales, setAnimales] = useState<MapAnimal[]>([]);
   const [potreros, setPotreros] = useState<MapPotrero[]>([]);
-  const [criticalAlert, setCriticalAlert] = useState<{
-    id: string;
-    mensaje: string;
-    tipo: 'peligro' | 'advertencia';
-  } | null>(null);
+  const [criticalAlert, setCriticalAlert] = useState<BackendTrackingResponse['criticalAlert']>(null);
 
   useEffect(() => {
-    // Mock data based on a central ranch point
-    const center = { lat: -34.6037, lng: -58.3816 }; // Placeholder center
+    let active = true;
+    let requestInFlight = false;
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
-    setPotreros([
-      {
-        id: 'p1',
-        nombre: 'Lote Norte',
-        color: 'rgba(74, 124, 89, 0.2)',
-        vertices: [
-          { latitude: center.lat + 0.002, longitude: center.lng - 0.002 },
-          { latitude: center.lat + 0.005, longitude: center.lng - 0.002 },
-          { latitude: center.lat + 0.005, longitude: center.lng + 0.002 },
-          { latitude: center.lat + 0.002, longitude: center.lng + 0.002 },
-        ],
-      },
-    ]);
+    const loadTracking = async () => {
+      if (requestInFlight) return;
+      requestInFlight = true;
 
-    setAnimales([
-      {
-        id: '1',
-        nombre: 'RP 1024',
-        coordenadas: { latitude: center.lat + 0.003, longitude: center.lng + 0.001 },
-        estado: 'ok',
-        color: colors.success,
-      },
-      {
-        id: '2',
-        nombre: 'RP 1025',
-        coordenadas: { latitude: center.lat + 0.004, longitude: center.lng - 0.001 },
-        estado: 'alerta',
-        color: colors.alert,
-      },
-      {
-        id: '3',
-        nombre: 'RP 1026',
-        coordenadas: { latitude: center.lat + 0.0045, longitude: center.lng + 0.0005 },
-        estado: 'sin_señal',
-        color: '#9A8B7E',
-      },
-    ]);
+      try {
+        const data = await apiGet<BackendTrackingResponse>('/tracking');
+        if (!active) return;
 
-    setCriticalAlert({
-      id: 'a1',
-      mensaje: 'Vaca RP 1025 fuera de perímetro detectada hace 5 min',
-      tipo: 'peligro',
-    });
+        setAnimales(
+          data.animales.map((animal) => ({
+            ...animal,
+            id: String(animal.id),
+            color: colorForAnimal(animal.estado),
+          })),
+        );
+
+        setPotreros(
+          data.potreros.map((potrero) => ({
+            id: String(potrero.id),
+            nombre: potrero.nombre,
+            color: 'rgba(74, 124, 89, 0.2)',
+            vertices: potrero.vertices.map((vertex) => ({
+              latitude: vertex.lat,
+              longitude: vertex.lng,
+            })),
+          })),
+        );
+
+        setCriticalAlert(data.criticalAlert);
+      } catch {
+        // Silencioso a proposito: en celular no queremos trabar la UI por logs de red.
+      } finally {
+        requestInFlight = false;
+        if (active) {
+          timeoutId = setTimeout(loadTracking, 10000);
+        }
+      }
+    };
+
+    void loadTracking();
+
+    return () => {
+      active = false;
+      if (timeoutId) clearTimeout(timeoutId);
+    };
   }, []);
 
   return { animales, potreros, criticalAlert };

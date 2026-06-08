@@ -11,6 +11,7 @@ const FILTERS: Array<{ label: string; value: AppAlertType | null }> = [
   { label: 'Todas', value: null },
   { label: 'Perímetro', value: 'perimetro' },
   { label: 'Batería', value: 'bateria' },
+  { label: 'Sin senal', value: 'offline' },
   { label: 'Veterinaria', value: 'veterinaria' },
 ];
 
@@ -117,7 +118,7 @@ export default function AlertsScreen() {
 
       {/* Legend Row */}
       <View style={styles.legendRow}>
-        {(['perimetro', 'bateria', 'veterinaria'] as AppAlertType[]).map((type) => {
+        {(['perimetro', 'bateria', 'offline'] as AppAlertType[]).map((type) => {
           const cfg = TYPE_CONFIG[type];
           return (
             <View
@@ -209,7 +210,7 @@ export default function AlertsScreen() {
               <View style={styles.cardTopRow}>
                 <View style={styles.cardHeaderLeft}>
                   <View style={[styles.cardIconCircle, { backgroundColor: `${cfg.color}18` }]}>
-                    <MaterialCommunityIcons name={cfg.icon} size={20} color={cfg.color} />
+                    <MaterialCommunityIcons name={cfg.icon as any} size={20} color={cfg.color} />
                   </View>
                   <View style={styles.cardHeaderTexts}>
                     <Text style={styles.cardAnimalTitle}>{item.title}</Text>
@@ -236,7 +237,7 @@ export default function AlertsScreen() {
 
                     <Pressable
                       style={[styles.actionBtnOutline, { borderColor: `${cfg.color}40` }]}
-                      onPress={() => router.push(`/inventory/${item.id}`)}
+                      onPress={() => router.push('/map')}
                     >
                       <Text style={[styles.actionBtnOutlineText, { color: cfg.color }]}>Ver detalles</Text>
                       <MaterialCommunityIcons name="chevron-right" size={14} color={cfg.color} />

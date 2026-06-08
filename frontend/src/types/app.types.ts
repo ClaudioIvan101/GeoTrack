@@ -56,6 +56,7 @@ export interface AnimalFormDraft {
   lote: string;
   pesoKg: string;
   sensorLoRaId: string;
+  dispositivoId?: number;
 }
 
 export interface PerimeterVertex {

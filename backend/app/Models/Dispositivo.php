@@ -19,12 +19,15 @@ class Dispositivo extends Model
     protected $fillable = [
         'estancia_id',
         'codigo',
+        'qr_token',
         'tipo',
         'fuente_datos',
         'bateria_pct',
         'estado',
         'ultima_senal_at',
         'metadata',
+        'uuid_dispositivo_movil',
+        'vinculado_at',
     ];
 
     protected function casts(): array
@@ -36,6 +39,7 @@ class Dispositivo extends Model
             'estado' => EstadoDispositivo::class,
             'ultima_senal_at' => 'datetime',
             'metadata' => 'array',
+            'vinculado_at' => 'datetime',
         ];
     }
 

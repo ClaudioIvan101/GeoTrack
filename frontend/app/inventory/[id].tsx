@@ -5,6 +5,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, spacing, typography } from '@/constants/colors';
 import { Badge, Button, ConfirmModal, TextField } from '@/components/ui';
 import { useAppState } from '@/state/AppContext';
+import { MobileTelemetryControl } from '@/features/simulation/components/MobileTelemetryControl';
 
 export default function AnimalDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -84,6 +85,8 @@ export default function AnimalDetailScreen() {
             <Item label="Sensor LoRa" value={animal.sensorLoRaId ?? 'Sin sensor vinculado'} />
           </View>
         )}
+
+        {!editing && animal.sensorLoRaId ? <MobileTelemetryControl deviceCode={animal.sensorLoRaId} /> : null}
 
         <View style={styles.actions}>
           {!editing ? (

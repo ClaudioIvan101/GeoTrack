@@ -1,15 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
 import type { Animal } from '@/features/rodeo/types/animal.types';
 import { MOCK_ANIMALES } from '@/mocks/estancia.mock';
-import type {
-  AppAlert,
-  AuthSession,
-  LoginPayload,
-  RegisterPayload,
-  PerimeterDraft,
-} from '@/types/app.types';
+import type { AppAlert, AuthSession, LoginPayload, PerimeterDraft, RegisterPayload } from '@/types/app.types';
 import { getJsonStorage, removeStorage, setJsonStorage } from '@/lib/storage';
-import { apiGet } from '@/api/client';
+import { apiDelete, apiGet, apiPatch, apiPost } from '@/api/client';
 
 const STORAGE_KEYS = {
   session: 'yalerta/session',
@@ -17,6 +11,17 @@ const STORAGE_KEYS = {
   alerts: 'yalerta/alerts',
   perimeters: 'yalerta/perimeters',
 } as const;
+
+type BackendAlert = {
+  id: string;
+  tipo: 'salida_geocerca' | 'bateria_baja' | 'sin_senal' | 'sanitaria';
+  titulo: string;
+  mensaje: string;
+  estado: 'abierta' | 'reconocida' | 'cerrada';
+  timestamp: string;
+  animalId?: string;
+  animalCaravana?: string;
+};
 
 type AppContextValue = {
   hydrating: boolean;
@@ -31,68 +36,31 @@ type AppContextValue = {
   updateAnimal: (id: string, patch: Partial<Animal>) => Promise<void>;
   deleteAnimal: (id: string) => Promise<void>;
   addPerimeter: (perimeter: PerimeterDraft) => Promise<void>;
+  refreshData: () => Promise<void>;
   markAllAlertsRead: () => Promise<void>;
   markAlertRead: (id: string) => Promise<void>;
 };
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
 
-const DEFAULT_ALERTS: AppAlert[] = [
-  {
-    id: 'alert-1',
-    type: 'perimetro',
-    title: "Toro 07 - Don Angel",
-    animalId: 'SF-323',
-    message: 'Animal fuera del perimetro asignado.',
-    timestamp: 'Hace 15 min',
-    read: false,
-  },
-  {
-    id: 'alert-2',
-    type: 'bateria',
-    title: 'Toro Hereford',
-    animalId: 'SF-009',
-    message: 'Bateria critica: 12% restante.',
-    timestamp: 'Hace 1 hora',
-    read: false,
-  },
-  {
-    id: 'alert-3',
-    type: 'veterinaria',
-    title: 'Vacunacion aftosa',
-    animalId: 'HACIENDA',
-    message: 'Recordatorio programado para esta semana.',
-    timestamp: 'En 2 dias',
-    read: true,
-  },
-  {
-    id: 'alert-4',
-    type: 'temperatura',
-    title: 'Vaca Lucero',
-    animalId: 'SF-022',
-    message: 'Temperatura corporal por encima del umbral.',
-    timestamp: 'Hace 40 min',
-    read: false,
-  },
-  {
-    id: 'alert-5',
-    type: 'offline',
-    title: 'Sensor LORA-004',
-    animalId: 'SF-081',
-    message: 'Sin senal LoRaWAN desde hace 4 horas.',
-    timestamp: 'Hace 4 horas',
-    read: true,
-  },
-  {
-    id: 'alert-6',
-    type: 'inactividad',
-    title: 'Novillo 142',
-    animalId: 'SF-114',
-    message: 'Inactividad fuera del patron esperado.',
-    timestamp: 'Hace 55 min',
-    read: false,
-  },
-];
+function mapAlertType(tipo: BackendAlert['tipo']): AppAlert['type'] {
+  if (tipo === 'salida_geocerca') return 'perimetro';
+  if (tipo === 'bateria_baja') return 'bateria';
+  if (tipo === 'sin_senal') return 'offline';
+  return 'veterinaria';
+}
+
+function mapBackendAlert(alert: BackendAlert): AppAlert {
+  return {
+    id: alert.id,
+    type: mapAlertType(alert.tipo),
+    title: alert.titulo,
+    animalId: alert.animalCaravana ?? alert.animalId ?? 'SISTEMA',
+    message: alert.mensaje,
+    timestamp: alert.timestamp,
+    read: alert.estado !== 'abierta',
+  };
+}
 
 function buildNoAnimalsAlert(): AppAlert {
   return {
@@ -110,8 +78,26 @@ export function AppProvider({ children }: PropsWithChildren) {
   const [hydrating, setHydrating] = useState(true);
   const [session, setSession] = useState<AuthSession | null>(null);
   const [animals, setAnimals] = useState<Animal[]>(MOCK_ANIMALES);
-  const [alerts, setAlerts] = useState<AppAlert[]>(DEFAULT_ALERTS);
+  const [alerts, setAlerts] = useState<AppAlert[]>([]);
   const [perimeters, setPerimeters] = useState<PerimeterDraft[]>([]);
+
+  const refreshData = useCallback(async () => {
+    const [apiAnimals, apiAlerts] = await Promise.all([
+      apiGet<{ animales: Animal[] }>('/animales').catch(() => null),
+      apiGet<{ alertas: BackendAlert[] }>('/alertas').catch(() => null),
+    ]);
+
+    if (apiAnimals?.animales) {
+      setAnimals(apiAnimals.animales);
+      await setJsonStorage(STORAGE_KEYS.animals, apiAnimals.animales);
+    }
+
+    if (apiAlerts?.alertas) {
+      const mapped = apiAlerts.alertas.map(mapBackendAlert);
+      setAlerts(mapped);
+      await setJsonStorage(STORAGE_KEYS.alerts, mapped);
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -132,11 +118,7 @@ export function AppProvider({ children }: PropsWithChildren) {
         if (storedAlerts?.length) setAlerts(storedAlerts);
         if (storedPerimeters?.length) setPerimeters(storedPerimeters);
 
-        const apiAnimals = await apiGet<{ animales: Animal[] }>('/rodeo/animales').catch(() => null);
-        if (active && apiAnimals?.animales?.length) {
-          setAnimals(apiAnimals.animales);
-          await setJsonStorage(STORAGE_KEYS.animals, apiAnimals.animales);
-        }
+        await refreshData();
       } finally {
         if (active) setHydrating(false);
       }
@@ -147,7 +129,7 @@ export function AppProvider({ children }: PropsWithChildren) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshData]);
 
   useEffect(() => {
     setAlerts((prev) => {
@@ -196,22 +178,36 @@ export function AppProvider({ children }: PropsWithChildren) {
   }, []);
 
   const addAnimal = useCallback(async (animal: Animal) => {
+    const response = await apiPost<{ animal: Animal }>('/animales', {
+      nombre: animal.nombre,
+      caravana: animal.caravana,
+      categoria: animal.categoria,
+      raza: animal.raza,
+      peso_kg: animal.pesoKg,
+      dispositivo_id: animal.dispositivoId,
+    });
+
     setAnimals((prev) => {
-      const next = [animal, ...prev];
+      const next = [response.animal, ...prev.filter((item) => item.id !== response.animal.id)];
       void setJsonStorage(STORAGE_KEYS.animals, next);
       return next;
     });
   }, []);
 
   const updateAnimal = useCallback(async (id: string, patch: Partial<Animal>) => {
+    const response = await apiPatch<{ animal: Animal }>(`/animales/${id}`, {
+      nombre: patch.nombre,
+      peso_kg: patch.pesoKg,
+    });
     setAnimals((prev) => {
-      const next = prev.map((item) => (item.id === id ? { ...item, ...patch } : item));
+      const next = prev.map((item) => (item.id === id ? response.animal : item));
       void setJsonStorage(STORAGE_KEYS.animals, next);
       return next;
     });
   }, []);
 
   const deleteAnimal = useCallback(async (id: string) => {
+    await apiDelete(`/animales/${id}`);
     setAnimals((prev) => {
       const next = prev.filter((item) => item.id !== id);
       void setJsonStorage(STORAGE_KEYS.animals, next);
@@ -220,6 +216,12 @@ export function AppProvider({ children }: PropsWithChildren) {
   }, []);
 
   const addPerimeter = useCallback(async (perimeter: PerimeterDraft) => {
+    await apiPost('/potreros', {
+      nombre: perimeter.name,
+      descripcion: perimeter.lotType,
+      vertices: perimeter.vertices.map((point) => ({ lat: point.y, lng: point.x })),
+    });
+
     setPerimeters((prev) => {
       const next = [perimeter, ...prev];
       void setJsonStorage(STORAGE_KEYS.perimeters, next);
@@ -228,14 +230,16 @@ export function AppProvider({ children }: PropsWithChildren) {
   }, []);
 
   const markAllAlertsRead = useCallback(async () => {
+    await Promise.all(alerts.filter((alert) => !alert.read).map((alert) => apiPatch(`/alertas/${alert.id}/reconocer`, {})));
     setAlerts((prev) => {
       const next = prev.map((alert) => ({ ...alert, read: true }));
       void setJsonStorage(STORAGE_KEYS.alerts, next);
       return next;
     });
-  }, []);
+  }, [alerts]);
 
   const markAlertRead = useCallback(async (id: string) => {
+    await apiPatch(`/alertas/${id}/reconocer`, {});
     setAlerts((prev) => {
       const next = prev.map((alert) => (alert.id === id ? { ...alert, read: true } : alert));
       void setJsonStorage(STORAGE_KEYS.alerts, next);
@@ -257,10 +261,11 @@ export function AppProvider({ children }: PropsWithChildren) {
       updateAnimal,
       deleteAnimal,
       addPerimeter,
+      refreshData,
       markAllAlertsRead,
       markAlertRead,
     }),
-    [addAnimal, addPerimeter, alerts, animals, deleteAnimal, hydrating, login, logout, markAlertRead, markAllAlertsRead, perimeters, register, session, updateAnimal],
+    [addAnimal, addPerimeter, alerts, animals, deleteAnimal, hydrating, login, logout, markAlertRead, markAllAlertsRead, perimeters, refreshData, register, session, updateAnimal],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

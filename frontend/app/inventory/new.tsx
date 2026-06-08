@@ -8,8 +8,18 @@ import type { AnimalFormDraft } from '@/types/app.types';
 import type { Animal, CategoriaAnimal } from '@/features/rodeo/types/animal.types';
 import { EscanerCaravana } from '@/features/rodeo/components/EscanerCaravana';
 import { useAppState } from '@/state/AppContext';
+import { apiGet } from '@/api/client';
 
 const CATEGORIES: CategoriaAnimal[] = ['Vaca', 'Vaquillona', 'Ternero', 'Toro', 'Novillo'];
+
+type ResolvedDeviceResponse = {
+  dispositivo: {
+    id: number;
+    codigo: string;
+    tipo: string;
+    fuente_datos: string;
+  };
+};
 
 export default function NewAnimalScreen() {
   const { addAnimal } = useAppState();
@@ -27,6 +37,9 @@ export default function NewAnimalScreen() {
   const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
   const [successOpen, setSuccessOpen] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [scannerError, setScannerError] = useState('');
+  const [scannerLoading, setScannerLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const dirty = useMemo(() => {
     return (
@@ -35,7 +48,7 @@ export default function NewAnimalScreen() {
       draft.raza.trim().length > 0 ||
       draft.lote.trim().length > 0 ||
       draft.pesoKg.trim().length > 0 ||
-      draft.sensorLoRaId.trim().length > 0
+      Boolean(draft.dispositivoId)
     );
   }, [draft]);
 
@@ -61,8 +74,34 @@ export default function NewAnimalScreen() {
     setConfirmSaveOpen(true);
   }
 
-  function executeSave() {
+  async function resolveQrDevice(rawCode: string) {
+    if (scannerLoading) return;
+    setScannerError('');
+    setScannerLoading(true);
+
+    let token = rawCode.trim();
+    try {
+      const parsed = JSON.parse(token) as { qr_token?: string; device_code?: string };
+      token = parsed.qr_token || parsed.device_code || token;
+    } catch {
+      // QR simples siguen siendo validos para la demo.
+    }
+
+    try {
+      const response = await apiGet<ResolvedDeviceResponse>(`/dispositivos/qr/${encodeURIComponent(token)}`);
+      setField('sensorLoRaId', response.dispositivo.codigo);
+      setField('dispositivoId', response.dispositivo.id);
+      setScannerOpen(false);
+    } catch {
+      setScannerError('No pude resolver este QR contra el backend. Genera uno con php artisan demo:qr SIM-COLLAR-001.');
+    } finally {
+      setScannerLoading(false);
+    }
+  }
+
+  async function executeSave() {
     setConfirmSaveOpen(false);
+    setSaving(true);
     const animal: Animal = {
       id: `local-${Date.now()}`,
       nombre: draft.nombre.trim(),
@@ -73,9 +112,14 @@ export default function NewAnimalScreen() {
       pesoKg: Number(draft.pesoKg),
       bateria: 100,
       sensorLoRaId: draft.sensorLoRaId.trim() || undefined,
+      dispositivoId: draft.dispositivoId,
     };
-    void addAnimal(animal);
-    setSuccessOpen(true);
+    try {
+      await addAnimal(animal);
+      setSuccessOpen(true);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -106,12 +150,33 @@ export default function NewAnimalScreen() {
 
         <TextField label="Nombre del animal" value={draft.nombre} onChangeText={(text) => setField('nombre', text)} error={errors.nombre} />
         <TextField
-          label="Caravana / ID collar"
+          label="Caravana"
           value={draft.caravana}
           onChangeText={(text) => setField('caravana', text)}
           error={errors.caravana}
         />
-        <Button label="Escanear QR" variant="outline" icon="qrcode-scan" onPress={() => setScannerOpen(true)} fullWidth />
+        <Button
+          label={draft.dispositivoId ? 'Cambiar collar QR' : 'Vincular collar por QR'}
+          variant="outline"
+          icon="qrcode-scan"
+          onPress={() => setScannerOpen(true)}
+          fullWidth
+        />
+        <Button
+          label="Usar collar demo"
+          variant="ghost"
+          icon="tag-outline"
+          onPress={() => void resolveQrDevice('SIM-COLLAR-001')}
+          fullWidth
+        />
+        {draft.dispositivoId ? (
+          <View style={styles.deviceResolved}>
+            <MaterialCommunityIcons name="check-circle" size={18} color={colors.success} />
+            <Text style={styles.deviceResolvedText}>Collar vinculado: {draft.sensorLoRaId}</Text>
+          </View>
+        ) : (
+          <Text style={styles.qrHint}>Opcional para cargar ficha, necesario para transmitir ubicacion con el celular.</Text>
+        )}
 
         <View style={styles.categoryWrap}>
           <Text style={styles.categoryLabel}>Categoria</Text>
@@ -134,14 +199,9 @@ export default function NewAnimalScreen() {
         <TextField label="Raza" value={draft.raza} onChangeText={(text) => setField('raza', text)} error={errors.raza} />
         <TextField label="Lote" value={draft.lote} onChangeText={(text) => setField('lote', text)} error={errors.lote} />
         <TextField label="Peso (kg)" value={draft.pesoKg} onChangeText={(text) => setField('pesoKg', text)} keyboardType="numeric" error={errors.pesoKg} />
-        <TextField
-          label="Sensor LoRa ID (opcional)"
-          value={draft.sensorLoRaId}
-          onChangeText={(text) => setField('sensorLoRaId', text)}
-        />
 
         <View style={styles.actions}>
-          <Button label="Guardar registro" icon="check" onPress={handleSave} />
+          <Button label={saving ? 'Guardando...' : 'Guardar registro'} icon="check" onPress={handleSave} />
           <Button
             label="Cancelar"
             variant="ghost"
@@ -194,13 +254,11 @@ export default function NewAnimalScreen() {
       />
 
       <Modal visible={scannerOpen} animationType="slide" onRequestClose={() => setScannerOpen(false)}>
-        <EscanerCaravana
-          onDetected={(code) => {
-            setField('caravana', code);
-            setScannerOpen(false);
-          }}
-          onCancel={() => setScannerOpen(false)}
-        />
+        <View style={styles.scannerWrap}>
+          <EscanerCaravana onDetected={(code) => void resolveQrDevice(code)} onCancel={() => setScannerOpen(false)} />
+          {scannerLoading ? <Text style={styles.scannerStatus}>Resolviendo collar...</Text> : null}
+          {scannerError ? <Text style={styles.scannerError}>{scannerError}</Text> : null}
+        </View>
       </Modal>
     </View>
   );
@@ -253,5 +311,44 @@ const styles = StyleSheet.create({
   actions: {
     marginTop: spacing.md,
     gap: spacing.sm,
+  },
+  deviceResolved: {
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderRadius: 14,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: spacing.xs,
+    marginBottom: spacing.md,
+    marginTop: spacing.sm,
+    padding: spacing.md,
+  },
+  deviceResolvedText: {
+    ...typography.bodyS,
+    color: colors.text,
+    flex: 1,
+  },
+  scannerWrap: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  scannerError: {
+    ...typography.bodyS,
+    backgroundColor: colors.surface,
+    color: colors.alert,
+    padding: spacing.md,
+  },
+  scannerStatus: {
+    ...typography.bodyS,
+    backgroundColor: colors.surface,
+    color: colors.primary,
+    padding: spacing.md,
+  },
+  qrHint: {
+    ...typography.bodyS,
+    color: colors.textMuted,
+    marginBottom: spacing.md,
+    marginTop: spacing.xs,
   },
 });

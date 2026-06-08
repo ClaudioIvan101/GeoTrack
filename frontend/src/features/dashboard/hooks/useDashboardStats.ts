@@ -28,7 +28,7 @@ export function useDashboardStats(): DashboardStats {
   useEffect(() => {
     let activo = true;
 
-    apiGet<Omit<DashboardStats, 'cargando'>>('/dashboard/stats')
+    apiGet<Omit<DashboardStats, 'cargando'>>('/dashboard')
       .then((data) => {
         if (activo) setStats({ ...data, cargando: false });
       })

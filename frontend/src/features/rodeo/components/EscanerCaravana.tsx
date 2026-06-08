@@ -11,6 +11,7 @@ interface EscanerCaravanaProps {
 export function EscanerCaravana({ onDetected, onCancel }: EscanerCaravanaProps) {
   const [permission, requestPermission] = useCameraPermissions();
   const [lastCode, setLastCode] = useState<string | null>(null);
+  const [locked, setLocked] = useState(false);
 
   if (!permission) return <View style={styles.centered} />;
 
@@ -35,13 +36,15 @@ export function EscanerCaravana({ onDetected, onCancel }: EscanerCaravanaProps) 
         facing="back"
         barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
         onBarcodeScanned={({ data }) => {
+          if (locked) return;
+          setLocked(true);
           setLastCode(data);
           onDetected(data);
         }}
       />
       <View style={styles.overlay}>
-        <Text style={styles.overlayTitle}>Escanear caravana</Text>
-        <Text style={styles.overlayText}>Apunta al QR del collar LoRaWAN para completar el formulario.</Text>
+        <Text style={styles.overlayTitle}>Escanear collar</Text>
+        <Text style={styles.overlayText}>Apunta al QR del collar simulado para vincularlo al animal.</Text>
         {!!lastCode && <Text style={styles.detectedCode}>Detectado: {lastCode}</Text>}
         <Pressable style={styles.secondaryButton} onPress={onCancel}>
           <Text style={styles.secondaryButtonText}>Cerrar</Text>

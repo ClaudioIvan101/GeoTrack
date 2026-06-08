@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+
 import { colors, radius, shadow, spacing } from '@/constants/colors';
-import { useMapData } from '@/features/mapa-geocerca/hooks/useMapData';
+import { useMapData, type MapAnimal } from '@/features/mapa-geocerca/hooks/useMapData';
 
 const Maps = Platform.OS === 'web' ? null : require('react-native-maps');
 const MapView = Maps?.default;
@@ -16,24 +17,30 @@ const mapStyle = [
   { elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
   { elementType: 'labels.text.fill', stylers: [{ color: '#616161' }] },
   { elementType: 'labels.text.stroke', stylers: [{ color: '#f5f5f5' }] },
-  { featureType: 'administrative.land_parcel', elementType: 'labels.text.fill', stylers: [{ color: '#bdbdbd' }] },
-  { featureType: 'poi', elementType: 'geometry', stylers: [{ color: '#eeeeee' }] },
-  { featureType: 'poi', elementType: 'labels.text.fill', stylers: [{ color: '#757575' }] },
   { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#ffffff' }] },
   { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#c9c9c9' }] },
-  { featureType: 'water', elementType: 'labels.text.fill', stylers: [{ color: '#9e9e9e' }] },
 ];
+
+const estadoLabel = (estado: MapAnimal['estado']) => {
+  if (estado === 'alerta') return 'Fuera de perimetro';
+  if (estado === 'bateria') return 'Bateria baja';
+  if (estado === 'sin_senal') return 'Sin senal';
+  return 'Estable';
+};
 
 export default function MapScreen() {
   const { animales, potreros, criticalAlert } = useMapData();
-  const [selectedAnimal, setSelectedAnimal] = useState<any>(null);
+  const [selectedAnimal, setSelectedAnimal] = useState<MapAnimal | null>(null);
 
-  const initialRegion = {
-    latitude: -34.6037,
-    longitude: -58.3816,
-    latitudeDelta: 0.01,
-    longitudeDelta: 0.01,
-  };
+  const initialRegion = useMemo(() => {
+    const firstAnimal = animales[0]?.coordenadas;
+    return {
+      latitude: firstAnimal?.latitude ?? -34.6037,
+      longitude: firstAnimal?.longitude ?? -58.3816,
+      latitudeDelta: 0.01,
+      longitudeDelta: 0.01,
+    };
+  }, [animales]);
 
   return (
     <>
@@ -42,9 +49,7 @@ export default function MapScreen() {
         {Platform.OS === 'web' || !MapView ? (
           <View style={styles.webFallback}>
             <Text style={styles.webFallbackTitle}>Mapa no disponible en Web</Text>
-            <Text style={styles.webFallbackText}>
-              Abri esta pantalla en Android/iOS con Expo Go para usar el mapa interactivo.
-            </Text>
+            <Text style={styles.webFallbackText}>Abri esta pantalla en Android/iOS con Expo Go para usar el mapa interactivo.</Text>
           </View>
         ) : (
           <MapView
@@ -54,31 +59,32 @@ export default function MapScreen() {
             initialRegion={initialRegion}
             onPress={() => setSelectedAnimal(null)}
           >
-            {/* Renderizar potreros/perímetros simulados */}
             {potreros.map((potrero) => (
               <Polygon
                 key={potrero.id}
                 coordinates={potrero.vertices}
-                fillColor={potrero.color || 'rgba(74, 124, 89, 0.15)'}
+                fillColor={potrero.color}
                 strokeColor={colors.primary}
                 strokeWidth={2.5}
               />
             ))}
 
-            {/* Renderizar marcadores de animales con iconos de vaquitas y aura de conexión */}
             {animales.map((animal) => {
-              const auraColor = animal.color === colors.success 
-                ? 'rgba(22, 101, 52, 0.18)' 
-                : animal.color === colors.alert 
-                ? 'rgba(211, 47, 47, 0.18)' 
-                : 'rgba(154, 139, 126, 0.18)';
+              const auraColor =
+                animal.estado === 'ok'
+                  ? 'rgba(22, 101, 52, 0.18)'
+                  : animal.estado === 'bateria'
+                  ? 'rgba(245, 158, 11, 0.18)'
+                  : animal.estado === 'alerta'
+                  ? 'rgba(211, 47, 47, 0.18)'
+                  : 'rgba(154, 139, 126, 0.18)';
 
               return (
                 <Marker
                   key={animal.id}
                   coordinate={animal.coordenadas}
-                  onPress={(e) => {
-                    e.stopPropagation();
+                  onPress={(event: any) => {
+                    event.stopPropagation();
                     setSelectedAnimal(animal);
                   }}
                 >
@@ -93,13 +99,12 @@ export default function MapScreen() {
           </MapView>
         )}
 
-        {/* Panel Superior: Información del Monitoreo */}
         <View style={styles.headerOverlay}>
           <View style={styles.headerContent}>
             <View style={styles.headerTextContainer}>
               <Text style={styles.headerTitle}>Monitoreo Geocerca</Text>
               <Text style={styles.headerSubtitle}>
-                {potreros.length} {potreros.length === 1 ? 'Lote' : 'Lotes'} • {animales.length} Animales activos
+                {potreros.length} {potreros.length === 1 ? 'Lote' : 'Lotes'} - {animales.length} Animales activos
               </Text>
             </View>
             <View style={[styles.statusBadge, { backgroundColor: criticalAlert ? colors.alertSoft : colors.successSoft }]}>
@@ -111,8 +116,7 @@ export default function MapScreen() {
           </View>
         </View>
 
-        {/* Alerta Crítica Flotante si existe y no hay un animal seleccionado */}
-        {criticalAlert && !selectedAnimal && (
+        {criticalAlert && !selectedAnimal ? (
           <View style={styles.alertContainer}>
             <View style={styles.alertCard}>
               <MaterialCommunityIcons name="alert-decagram" size={16} color={colors.alert} style={styles.alertIcon} />
@@ -121,10 +125,9 @@ export default function MapScreen() {
               </Text>
             </View>
           </View>
-        )}
+        ) : null}
 
-        {/* Ficha del Animal Seleccionado (Dinámica) */}
-        {selectedAnimal && (
+        {selectedAnimal ? (
           <View style={styles.dashboardContainer}>
             <View style={styles.dashboardCard}>
               <View style={styles.cardHeader}>
@@ -134,9 +137,7 @@ export default function MapScreen() {
                   </View>
                   <View>
                     <Text style={styles.dashboardTitle}>{selectedAnimal.nombre}</Text>
-                    <Text style={styles.caravanaText}>
-                      Caravana: {selectedAnimal.id === '1' ? 'AR-1024' : selectedAnimal.id === '2' ? 'AR-1025' : 'AR-1026'}
-                    </Text>
+                    <Text style={styles.caravanaText}>Caravana: {selectedAnimal.caravana ?? selectedAnimal.id}</Text>
                   </View>
                 </View>
                 <Pressable onPress={() => setSelectedAnimal(null)} style={styles.closeCardButton}>
@@ -147,85 +148,58 @@ export default function MapScreen() {
               <View style={styles.detailDivider} />
 
               <View style={styles.detailsRow}>
+                <Detail label="Perimetro" value={selectedAnimal.potrero ?? 'Sin potrero'} color={selectedAnimal.color} />
+                <Detail label="Estado" value={estadoLabel(selectedAnimal.estado)} color={selectedAnimal.color} />
                 <View style={styles.detailItem}>
-                  <Text style={styles.detailLabel}>Perímetro</Text>
-                  <Text style={[styles.detailValue, { color: selectedAnimal.id === '2' ? colors.alert : colors.success }]}>
-                    {selectedAnimal.id === '2' ? 'Fuera de Límite' : 'Lote Norte'}
-                  </Text>
-                </View>
-                <View style={styles.detailItem}>
-                  <Text style={styles.detailLabel}>Raza</Text>
-                  <Text style={styles.detailValue}>
-                    {selectedAnimal.id === '1' ? 'Hereford' : selectedAnimal.id === '2' ? 'Angus' : 'Brangus'}
-                  </Text>
-                </View>
-                <View style={styles.detailItem}>
-                  <Text style={styles.detailLabel}>Estado</Text>
-                  <Text style={[styles.detailValue, { color: selectedAnimal.color }]}>
-                    {selectedAnimal.estado === 'ok' ? 'Estable' : selectedAnimal.estado === 'alerta' ? 'Alerta' : 'Sin Señal'}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={[styles.detailsRow, { marginBottom: 0 }]}>
-                <View style={styles.detailItem}>
-                  <Text style={styles.detailLabel}>Categoría</Text>
-                  <Text style={styles.detailValue}>
-                    {selectedAnimal.id === '1' ? 'Ternero' : selectedAnimal.id === '2' ? 'Vaca' : 'Novillo'}
-                  </Text>
-                </View>
-                <View style={styles.detailItem}>
-                  <Text style={styles.detailLabel}>Peso Estimado</Text>
-                  <Text style={styles.detailValue}>
-                    {selectedAnimal.id === '1' ? '160 kg' : selectedAnimal.id === '2' ? '420 kg' : '280 kg'}
-                  </Text>
-                </View>
-                <View style={styles.detailItem}>
-                  <Text style={styles.detailLabel}>Collar Batería</Text>
+                  <Text style={styles.detailLabel}>Collar bateria</Text>
                   <View style={styles.batteryRow}>
-                    <MaterialCommunityIcons 
-                      name={selectedAnimal.id === '3' ? "battery-10" : "battery-80"} 
-                      size={14} 
-                      color={selectedAnimal.id === '3' ? colors.alert : colors.success} 
+                    <MaterialCommunityIcons
+                      name={(selectedAnimal.bateria ?? 100) <= 20 ? 'battery-10' : 'battery-80'}
+                      size={14}
+                      color={(selectedAnimal.bateria ?? 100) <= 20 ? colors.alert : colors.success}
                     />
-                    <Text style={[styles.detailValue, { marginLeft: 3 }]}>
-                      {selectedAnimal.id === '1' ? '98%' : selectedAnimal.id === '2' ? '84%' : '12%'}
-                    </Text>
+                    <Text style={styles.detailValue}>{selectedAnimal.bateria ?? '--'}%</Text>
                   </View>
                 </View>
               </View>
+
+              <Text style={styles.lastRead}>Ultima lectura: {selectedAnimal.ultimaLectura ?? 'sin datos'}</Text>
             </View>
           </View>
-        )}
-
-        {/* Resumen del Campo en la parte inferior (Por Defecto) */}
-        {!selectedAnimal && (
+        ) : (
           <View style={styles.dashboardContainer}>
             <View style={styles.dashboardCard}>
-              <Text style={styles.dashboardTitle}>Resumen del Lote</Text>
+              <Text style={styles.dashboardTitle}>Resumen del lote</Text>
               <View style={styles.statsRow}>
-                <View style={styles.statColumn}>
-                  <Text style={styles.statValue}>{potreros.length}</Text>
-                  <Text style={styles.statLabel}>Perímetros</Text>
-                </View>
+                <Stat value={String(potreros.length)} label="Perimetros" />
                 <View style={styles.statDivider} />
-                <View style={styles.statColumn}>
-                  <Text style={[styles.statValue, { color: colors.primary }]}>{animales.length}</Text>
-                  <Text style={styles.statLabel}>Animales</Text>
-                </View>
+                <Stat value={String(animales.length)} label="Animales" color={colors.primary} />
                 <View style={styles.statDivider} />
-                <View style={styles.statColumn}>
-                  <Text style={[styles.statValue, { color: criticalAlert ? colors.alert : colors.success }]}>
-                    {criticalAlert ? '1' : '0'}
-                  </Text>
-                  <Text style={styles.statLabel}>Alertas</Text>
-                </View>
+                <Stat value={criticalAlert ? '1' : '0'} label="Alertas" color={criticalAlert ? colors.alert : colors.success} />
               </View>
             </View>
           </View>
         )}
       </View>
     </>
+  );
+}
+
+function Detail({ label, value, color }: { label: string; value: string; color: string }) {
+  return (
+    <View style={styles.detailItem}>
+      <Text style={styles.detailLabel}>{label}</Text>
+      <Text style={[styles.detailValue, { color }]}>{value}</Text>
+    </View>
+  );
+}
+
+function Stat({ value, label, color = colors.text }: { value: string; label: string; color?: string }) {
+  return (
+    <View style={styles.statColumn}>
+      <Text style={[styles.statValue, { color }]}>{value}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
+    </View>
   );
 }
 
@@ -238,227 +212,225 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
   },
   auraRing: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 1.5,
+    borderRadius: 20,
     borderStyle: 'dashed',
+    borderWidth: 1.5,
+    height: 40,
+    justifyContent: 'center',
+    width: 40,
   },
   markerContainer: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: 'rgba(255, 255, 255, 0.98)',
-    borderWidth: 1.5,
-    justifyContent: 'center',
     alignItems: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.98)',
+    borderRadius: 13,
+    borderWidth: 1.5,
+    height: 26,
+    justifyContent: 'center',
+    width: 26,
     ...shadow.card,
   },
-  // Panel Superior
   headerOverlay: {
-    position: 'absolute',
-    top: 50,
     left: spacing.lg,
+    position: 'absolute',
     right: spacing.lg,
+    top: 50,
+    elevation: 12,
     zIndex: 10,
   },
   headerContent: {
+    alignItems: 'center',
     backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    borderColor: colors.border,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
-    borderRadius: radius.xl,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderWidth: 1,
-    borderColor: colors.border,
     ...shadow.card,
   },
   headerTextContainer: {
     flex: 1,
   },
   headerTitle: {
+    color: colors.text,
     fontSize: 16,
     fontWeight: '800',
-    color: colors.text,
   },
   headerSubtitle: {
-    fontSize: 12,
     color: colors.textMuted,
+    fontSize: 12,
     marginTop: 2,
   },
   statusBadge: {
-    flexDirection: 'row',
     alignItems: 'center',
+    borderRadius: radius.full,
+    flexDirection: 'row',
+    gap: 6,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
-    borderRadius: radius.full,
-    gap: 6,
   },
   badgeDot: {
-    width: 8,
-    height: 8,
     borderRadius: 4,
+    height: 8,
+    width: 8,
   },
   badgeText: {
     fontSize: 11,
     fontWeight: '800',
   },
-  // Alerta Flotante
   alertContainer: {
-    position: 'absolute',
-    top: 118,
     left: spacing.lg,
+    position: 'absolute',
     right: spacing.lg,
+    top: 118,
+    elevation: 12,
     zIndex: 10,
   },
   alertCard: {
+    alignItems: 'center',
     backgroundColor: colors.alertSoft,
+    borderColor: `${colors.alert}30`,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.alertBorder,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
+    padding: spacing.md,
     ...shadow.card,
   },
   alertIcon: {
-    marginTop: -1,
+    marginRight: spacing.sm,
   },
   alertMessage: {
+    color: colors.alert,
     flex: 1,
-    fontSize: 12,
-    color: colors.softCharcoal,
+    fontSize: 13,
     fontWeight: '700',
   },
-  // Dashboard Inferior (Contenedores y Comunes)
   dashboardContainer: {
-    position: 'absolute',
-    bottom: 30,
+    bottom: spacing.xl,
     left: spacing.lg,
+    position: 'absolute',
     right: spacing.lg,
+    elevation: 12,
     zIndex: 10,
   },
   dashboardCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderRadius: radius.xl,
-    padding: spacing.lg,
-    borderWidth: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.96)',
     borderColor: colors.border,
-    ...shadow.modal,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    padding: spacing.lg,
+    ...shadow.card,
   },
   dashboardTitle: {
-    fontSize: 15,
-    fontWeight: '800',
     color: colors.text,
+    fontSize: 18,
+    fontWeight: '900',
   },
-  statsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  statColumn: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  statValue: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: colors.success,
-  },
-  statLabel: {
-    fontSize: 11,
-    color: colors.textMuted,
-    marginTop: 4,
-    fontWeight: '700',
-  },
-  statDivider: {
-    width: 1,
-    height: 30,
-    backgroundColor: colors.border,
-  },
-  // Ficha Detalle del Animal
   cardHeader: {
-    flexDirection: 'row',
     alignItems: 'center',
+    flexDirection: 'row',
     justifyContent: 'space-between',
   },
   animalTitleRow: {
-    flexDirection: 'row',
     alignItems: 'center',
+    flexDirection: 'row',
     gap: spacing.sm,
   },
   miniBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
     alignItems: 'center',
+    borderRadius: radius.md,
+    height: 38,
     justifyContent: 'center',
+    width: 38,
   },
   caravanaText: {
-    fontSize: 11,
     color: colors.textMuted,
-    marginTop: 1,
-    fontWeight: '600',
+    fontSize: 12,
+    marginTop: 2,
   },
   closeCardButton: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: colors.surfaceMuted,
     alignItems: 'center',
+    borderRadius: 16,
+    height: 32,
     justifyContent: 'center',
+    width: 32,
   },
   detailDivider: {
+    backgroundColor: `${colors.border}66`,
     height: 1,
-    backgroundColor: colors.border,
     marginVertical: spacing.md,
   },
   detailsRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: spacing.md,
+    gap: spacing.sm,
   },
   detailItem: {
     flex: 1,
   },
   detailLabel: {
-    fontSize: 10,
     color: colors.textMuted,
+    fontSize: 11,
     fontWeight: '700',
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
   },
   detailValue: {
-    fontSize: 13,
     color: colors.text,
+    fontSize: 14,
     fontWeight: '800',
-    marginTop: 2,
+    marginLeft: 3,
+    marginTop: 3,
   },
   batteryRow: {
-    flexDirection: 'row',
     alignItems: 'center',
+    flexDirection: 'row',
+  },
+  lastRead: {
+    color: colors.textMuted,
+    fontSize: 12,
+    marginTop: spacing.md,
+  },
+  statsRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    marginTop: spacing.md,
+  },
+  statColumn: {
+    alignItems: 'center',
+    flex: 1,
+  },
+  statValue: {
+    color: colors.text,
+    fontSize: 24,
+    fontWeight: '900',
+  },
+  statLabel: {
+    color: colors.textMuted,
+    fontSize: 11,
+    fontWeight: '700',
     marginTop: 2,
+    textTransform: 'uppercase',
+  },
+  statDivider: {
+    backgroundColor: `${colors.border}66`,
+    height: 34,
+    width: 1,
   },
   webFallback: {
+    alignItems: 'center',
     flex: 1,
     justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: spacing.lg,
+    padding: spacing.xl,
   },
   webFallbackTitle: {
     color: colors.text,
-    fontSize: 20,
-    fontWeight: '700',
-    marginBottom: spacing.sm,
+    fontSize: 18,
+    fontWeight: '800',
   },
   webFallbackText: {
     color: colors.textMuted,
-    fontSize: 14,
+    marginTop: spacing.sm,
     textAlign: 'center',
   },
 });

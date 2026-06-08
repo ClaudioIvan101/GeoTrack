@@ -10,4 +10,6 @@ export interface Animal {
   pesoKg: number;
   bateria: number;
   sensorLoRaId?: string;
+  dispositivoId?: number;
+  estado?: string;
 }
