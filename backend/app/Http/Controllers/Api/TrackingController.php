@@ -22,6 +22,7 @@ class TrackingController extends Controller
 
         $animales = PosicionActualAnimal::query()
             ->with(['animal.asignaciones.dispositivo', 'potrero'])
+            ->whereHas('animal', fn ($query) => $query->where('estado', 'activo'))
             ->latest('fecha_hora_registro')
             ->get()
             ->map(function (PosicionActualAnimal $posicion): array {

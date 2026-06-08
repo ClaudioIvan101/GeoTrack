@@ -28,7 +28,6 @@ export default function NewAnimalScreen() {
     caravana: '',
     categoria: 'Vaca',
     raza: '',
-    lote: '',
     pesoKg: '',
     sensorLoRaId: '',
   });
@@ -46,7 +45,6 @@ export default function NewAnimalScreen() {
       draft.nombre.trim().length > 0 ||
       draft.caravana.trim().length > 0 ||
       draft.raza.trim().length > 0 ||
-      draft.lote.trim().length > 0 ||
       draft.pesoKg.trim().length > 0 ||
       Boolean(draft.dispositivoId)
     );
@@ -59,12 +57,14 @@ export default function NewAnimalScreen() {
 
   function validate() {
     const nextErrors: Record<string, string> = {};
-    if (!draft.nombre.trim()) nextErrors.nombre = 'Nombre obligatorio.';
     if (!draft.caravana.trim()) nextErrors.caravana = 'Caravana obligatoria.';
-    if (!draft.raza.trim()) nextErrors.raza = 'Raza obligatoria.';
-    if (!draft.lote.trim()) nextErrors.lote = 'Lote obligatorio.';
-    const weight = Number(draft.pesoKg);
-    if (!draft.pesoKg.trim() || Number.isNaN(weight) || weight <= 0) nextErrors.pesoKg = 'Peso invalido.';
+    
+    if (draft.pesoKg.trim()) {
+      const weight = Number(draft.pesoKg);
+      if (Number.isNaN(weight) || weight <= 0) {
+        nextErrors.pesoKg = 'Peso invalido.';
+      }
+    }
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
   }
@@ -108,8 +108,8 @@ export default function NewAnimalScreen() {
       caravana: draft.caravana.trim(),
       categoria: draft.categoria,
       raza: draft.raza.trim(),
-      lote: draft.lote.trim(),
-      pesoKg: Number(draft.pesoKg),
+      lote: '', // Determinado por telemetría GPS
+      pesoKg: draft.pesoKg ? Number(draft.pesoKg) : 0,
       bateria: 100,
       sensorLoRaId: draft.sensorLoRaId.trim() || undefined,
       dispositivoId: draft.dispositivoId,
@@ -134,7 +134,10 @@ export default function NewAnimalScreen() {
             <Pressable
               onPress={() => {
                 if (dirty) setConfirmCancelOpen(true);
-                else router.back();
+                else {
+                  if (router.canGoBack()) router.back();
+                  else router.replace('/(tabs)/inventory');
+                }
               }}
               style={styles.backBtn}
             >
@@ -197,8 +200,7 @@ export default function NewAnimalScreen() {
         </View>
 
         <TextField label="Raza" value={draft.raza} onChangeText={(text) => setField('raza', text)} error={errors.raza} />
-        <TextField label="Lote" value={draft.lote} onChangeText={(text) => setField('lote', text)} error={errors.lote} />
-        <TextField label="Peso (kg)" value={draft.pesoKg} onChangeText={(text) => setField('pesoKg', text)} keyboardType="numeric" error={errors.pesoKg} />
+        <TextField label="Peso (kg) (Opcional)" value={draft.pesoKg} onChangeText={(text) => setField('pesoKg', text)} keyboardType="numeric" error={errors.pesoKg} />
 
         <View style={styles.actions}>
           <Button label={saving ? 'Guardando...' : 'Guardar registro'} icon="check" onPress={handleSave} />
@@ -207,7 +209,10 @@ export default function NewAnimalScreen() {
             variant="ghost"
             onPress={() => {
               if (dirty) setConfirmCancelOpen(true);
-              else router.back();
+              else {
+                if (router.canGoBack()) router.back();
+                else router.replace('/(tabs)/inventory');
+              }
             }}
           />
         </View>
@@ -223,7 +228,8 @@ export default function NewAnimalScreen() {
         onCancel={() => setConfirmCancelOpen(false)}
         onConfirm={() => {
           setConfirmCancelOpen(false);
-          router.back();
+          if (router.canGoBack()) router.back();
+          else router.replace('/(tabs)/inventory');
         }}
       />
 
@@ -242,7 +248,6 @@ export default function NewAnimalScreen() {
         title="Guardado"
         description="La ficha se guardó correctamente y ya aparece en el listado."
         confirmLabel="Ir al listado"
-        showCancel={false}
         onCancel={() => {
           setSuccessOpen(false);
           router.replace('/(tabs)/inventory');

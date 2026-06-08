@@ -15,7 +15,11 @@ class AlertaController extends Controller
     {
         $alertas = Alerta::query()
             ->with(['animal', 'dispositivo', 'potrero'])
-            ->when($request->query('estado'), fn ($query, $estado) => $query->where('estado', $estado))
+            ->when(
+                $request->query('estado'),
+                fn ($query, $estado) => $estado === 'all' ? $query : $query->where('estado', $estado),
+                fn ($query) => $query->where('estado', '!=', 'cerrada')
+            )
             ->when($request->query('tipo'), fn ($query, $tipo) => $query->where('tipo', $tipo))
             ->latest('fecha_hora_apertura')
             ->get()

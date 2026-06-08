@@ -12,7 +12,7 @@ class GeofenceService
         $id = DB::table('potreros')
             ->where('estancia_id', $estanciaId)
             ->where('activo', true)
-            ->whereRaw('ST_Contains(geom, ST_SetSRID(ST_MakePoint(?, ?), 4326))', [$lng, $lat])
+            ->whereRaw('ST_Covers(geom, ST_SetSRID(ST_MakePoint(?, ?), 4326))', [$lng, $lat])
             ->orderBy('id')
             ->value('id');
 

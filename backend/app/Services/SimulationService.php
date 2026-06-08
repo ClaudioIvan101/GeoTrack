@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Animal;
+use App\Models\Alerta;
 use App\Models\AsignacionAnimalDispositivo;
 use App\Models\Dispositivo;
 use App\Models\Estancia;
@@ -33,16 +34,25 @@ class SimulationService
             ]
         );
 
-        $potrero = Potrero::firstOrCreate(
-            ['estancia_id' => $estancia->id, 'nombre' => 'Potrero Norte'],
-            ['descripcion' => 'Geocerca demo', 'activo' => true]
-        );
+        $potrero = Potrero::query()
+            ->where('estancia_id', $estancia->id)
+            ->where('activo', true)
+            ->whereRaw('geom IS NOT NULL')
+            ->latest()
+            ->first();
 
-        DB::table('potreros')
-            ->where('id', $potrero->id)
-            ->update([
-                'geom' => DB::raw("ST_GeomFromText('POLYGON((-58.386 -34.608,-58.376 -34.608,-58.376 -34.600,-58.386 -34.600,-58.386 -34.608))', 4326)"),
-            ]);
+        if (! $potrero) {
+            $potrero = Potrero::firstOrCreate(
+                ['estancia_id' => $estancia->id, 'nombre' => 'Potrero Norte'],
+                ['descripcion' => 'Geocerca demo', 'activo' => true]
+            );
+
+            DB::table('potreros')
+                ->where('id', $potrero->id)
+                ->update([
+                    'geom' => DB::raw("ST_GeomFromText('POLYGON((-58.386 -34.608,-58.376 -34.608,-58.376 -34.600,-58.386 -34.600,-58.386 -34.608))', 4326)"),
+                ]);
+        }
 
         $animales = [];
         for ($i = 1; $i <= $cantidadAnimales; $i++) {
@@ -73,13 +83,25 @@ class SimulationService
 
             $this->qrDeviceService->ensureToken($dispositivo);
 
-            AsignacionAnimalDispositivo::firstOrCreate(
+            AsignacionAnimalDispositivo::query()
+                ->where('dispositivo_id', $dispositivo->id)
+                ->where('animal_id', '!=', $animal->id)
+                ->where('activa', true)
+                ->update(['activa' => false, 'fecha_fin' => now()]);
+
+            AsignacionAnimalDispositivo::updateOrCreate(
                 ['animal_id' => $animal->id, 'dispositivo_id' => $dispositivo->id, 'activa' => true],
                 ['fecha_inicio' => now()]
             );
 
             $animales[] = [$animal, $dispositivo];
         }
+
+        Animal::query()
+            ->where('estancia_id', $estancia->id)
+            ->where('caravana', 'like', 'AR-DEMO-%')
+            ->whereNotIn('id', collect($animales)->map(fn (array $pair) => $pair[0]->id))
+            ->update(['estado' => 'extraviado']);
 
         return compact('estancia', 'potrero', 'animales');
     }
@@ -88,6 +110,9 @@ class SimulationService
     {
         $base = $this->ensureDemoBase($cantidadAnimales);
         $eventos = 0;
+        $area = $this->simulationArea($base['potrero']);
+
+        $this->closePreviousDemoAlerts();
 
         Simulacion::create([
             'estancia_id' => $base['estancia']->id,
@@ -100,13 +125,15 @@ class SimulationService
 
         for ($paso = 0; $paso < $pasos; $paso++) {
             foreach ($base['animales'] as $index => [$animal, $dispositivo]) {
-                $lat = -34.604 + ($index * 0.00035) + ($paso * 0.00008);
-                $lng = -58.383 + ($index * 0.00025) + ($paso * 0.00005);
+                $point = $this->pointInside($area, $index, $paso);
+                $lat = $point['lat'];
+                $lng = $point['lng'];
                 $battery = 92 - $paso;
 
                 if (in_array($modo, ['escape', 'mixto'], true) && $index === 0 && $paso >= max(2, (int) floor($pasos / 2))) {
-                    $lat = -34.611 - ($paso * 0.00015);
-                    $lng = -58.390 - ($paso * 0.00015);
+                    $point = $this->pointEscaping($area, $paso, $pasos);
+                    $lat = $point['lat'];
+                    $lng = $point['lng'];
                 }
 
                 if (in_array($modo, ['bateria', 'mixto'], true) && $index === 1) {
@@ -145,7 +172,12 @@ class SimulationService
             ->first()
             ?->update(['estado' => 'finalizada', 'fecha_hora_fin' => now()]);
 
-        return ['eventos' => $eventos, 'modo' => $modo, 'animales' => $cantidadAnimales];
+        return [
+            'eventos' => $eventos,
+            'modo' => $modo,
+            'animales' => $cantidadAnimales,
+            'potrero' => $base['potrero']->nombre,
+        ];
     }
 
     public function runJson(string $path): array
@@ -188,5 +220,74 @@ class SimulationService
         }
 
         return ['eventos' => $eventos, 'archivo' => $path];
+    }
+
+    private function simulationArea(Potrero $potrero): array
+    {
+        $area = DB::table('potreros')
+            ->where('id', $potrero->id)
+            ->selectRaw('
+                ST_X(ST_Centroid(geom)) as center_lng,
+                ST_Y(ST_Centroid(geom)) as center_lat,
+                ST_XMin(Box3D(geom)) as min_lng,
+                ST_XMax(Box3D(geom)) as max_lng,
+                ST_YMin(Box3D(geom)) as min_lat,
+                ST_YMax(Box3D(geom)) as max_lat
+            ')
+            ->first();
+
+        $width = max(0.0001, (float) $area->max_lng - (float) $area->min_lng);
+        $height = max(0.0001, (float) $area->max_lat - (float) $area->min_lat);
+
+        return [
+            'center_lng' => (float) $area->center_lng,
+            'center_lat' => (float) $area->center_lat,
+            'min_lng' => (float) $area->min_lng,
+            'max_lng' => (float) $area->max_lng,
+            'min_lat' => (float) $area->min_lat,
+            'max_lat' => (float) $area->max_lat,
+            'safe_lng_step' => $width * 0.06,
+            'safe_lat_step' => $height * 0.06,
+            'escape_lng_step' => $width * 0.12,
+            'escape_lat_step' => $height * 0.12,
+        ];
+    }
+
+    private function closePreviousDemoAlerts(): void
+    {
+        Alerta::query()
+            ->whereIn('estado', ['abierta', 'reconocida'])
+            ->where(function ($query): void {
+                $query
+                    ->whereHas('animal', fn ($animalQuery) => $animalQuery->where('caravana', 'like', 'AR-DEMO-%'))
+                    ->orWhereHas('dispositivo', fn ($deviceQuery) => $deviceQuery->where('codigo', 'like', 'SIM-COLLAR-%'));
+            })
+            ->update([
+                'estado' => 'cerrada',
+                'fecha_hora_cierre' => now(),
+                'updated_at' => now(),
+            ]);
+    }
+
+    private function pointInside(array $area, int $index, int $paso): array
+    {
+        $pattern = (($index * 2) + $paso) % 5 - 2;
+        $secondary = (($index + $paso * 2) % 5) - 2;
+
+        return [
+            'lat' => $area['center_lat'] + ($secondary * $area['safe_lat_step']),
+            'lng' => $area['center_lng'] + ($pattern * $area['safe_lng_step']),
+        ];
+    }
+
+    private function pointEscaping(array $area, int $paso, int $pasos): array
+    {
+        $escapeStart = max(2, (int) floor($pasos / 2));
+        $distance = max(1, $paso - $escapeStart + 1);
+
+        return [
+            'lat' => $area['min_lat'] - ($distance * $area['escape_lat_step']),
+            'lng' => $area['min_lng'] - ($distance * $area['escape_lng_step']),
+        ];
     }
 }

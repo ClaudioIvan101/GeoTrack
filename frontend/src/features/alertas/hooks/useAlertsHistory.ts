@@ -1,7 +1,14 @@
 import { useEffect, useState } from 'react';
 import { apiGet } from '@/api/client';
 import { MOCK_ALERTAS } from '@/mocks/estancia.mock';
-import type { AlertaRural, SeveridadAlerta } from '../types/alerta.types';
+import type { AlertaRural, SeveridadAlerta, AlertaTipo } from '../types/alerta.types';
+
+function mapBackendType(tipo: string): AlertaTipo {
+  if (tipo === 'salida_geocerca') return 'perimetro';
+  if (tipo === 'bateria_baja') return 'bateria';
+  if (tipo === 'sin_senal') return 'offline' as AlertaTipo;
+  return 'veterinaria';
+}
 
 export function useAlertsHistory() {
   const [filtroSeveridad, setFiltroSeveridad] = useState<SeveridadAlerta | null>(null);
@@ -16,10 +23,14 @@ export function useAlertsHistory() {
       ? `/alertas?severidad=${encodeURIComponent(filtroSeveridad)}`
       : '/alertas';
 
-    apiGet<AlertaRural[]>(path)
+    apiGet<{ alertas: any[] }>(path)
       .then((data) => {
-        if (activo) {
-          setAlertas(data);
+        if (activo && data.alertas) {
+          const mappedAlertas = data.alertas.map(a => ({
+            ...a,
+            tipo: mapBackendType(a.tipo)
+          }));
+          setAlertas(mappedAlertas);
           setCargando(false);
         }
       })
