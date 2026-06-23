@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
 import type { Animal } from '@/features/rodeo/types/animal.types';
 import { MOCK_ANIMALES } from '@/mocks/estancia.mock';
-import type { AppAlert, AuthSession, LoginPayload, PerimeterDraft, RegisterPayload } from '@/types/app.types';
+import type { AppAlert, AuthSession, LoginPayload, PerimeterDraft, RegisterPayload, ResolvedAlert } from '@/types/app.types';
 import { getJsonStorage, removeStorage, setJsonStorage } from '@/lib/storage';
 import { apiDelete, apiGet, apiPatch, apiPost } from '@/api/client';
 
@@ -27,6 +27,7 @@ const STORAGE_KEYS = {
   alerts: 'yalerta/alerts',
   perimeters: 'yalerta/perimeters',
   bajas: 'yalerta/bajas',
+  resolvedAlerts: 'yalerta/resolved_alerts',
 } as const;
 
 type BackendAlert = {
@@ -47,6 +48,7 @@ type AppContextValue = {
   alerts: AppAlert[];
   perimeters: PerimeterDraft[];
   bajas: Baja[];
+  resolvedAlerts: ResolvedAlert[];
   login: (payload: LoginPayload) => Promise<void>;
   register: (payload: RegisterPayload) => Promise<void>;
   logout: () => Promise<void>;
@@ -57,6 +59,8 @@ type AppContextValue = {
   refreshData: () => Promise<void>;
   markAllAlertsRead: () => Promise<void>;
   markAlertRead: (id: string) => Promise<void>;
+  resolveAlert: (id: string, details: { motivo: string; notas?: string; operador?: string }) => Promise<void>;
+  updateProfile: (profile: Partial<AuthSession>) => Promise<void>;
 };
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
@@ -99,6 +103,7 @@ export function AppProvider({ children }: PropsWithChildren) {
   const [alerts, setAlerts] = useState<AppAlert[]>([]);
   const [perimeters, setPerimeters] = useState<PerimeterDraft[]>([]);
   const [bajas, setBajas] = useState<Baja[]>([]);
+  const [resolvedAlerts, setResolvedAlerts] = useState<ResolvedAlert[]>([]);
 
   const refreshData = useCallback(async () => {
     const [apiAnimals, apiAlerts] = await Promise.all([
@@ -123,12 +128,13 @@ export function AppProvider({ children }: PropsWithChildren) {
 
     async function hydrate() {
       try {
-        const [storedSession, storedAnimals, storedAlerts, storedPerimeters, storedBajas] = await Promise.all([
+        const [storedSession, storedAnimals, storedAlerts, storedPerimeters, storedBajas, storedResolved] = await Promise.all([
           getJsonStorage<AuthSession>(STORAGE_KEYS.session),
           getJsonStorage<Animal[]>(STORAGE_KEYS.animals),
           getJsonStorage<AppAlert[]>(STORAGE_KEYS.alerts),
           getJsonStorage<PerimeterDraft[]>(STORAGE_KEYS.perimeters),
           getJsonStorage<Baja[]>(STORAGE_KEYS.bajas),
+          getJsonStorage<ResolvedAlert[]>(STORAGE_KEYS.resolvedAlerts),
         ]);
 
         if (!active) return;
@@ -138,6 +144,7 @@ export function AppProvider({ children }: PropsWithChildren) {
         if (storedAlerts?.length) setAlerts(storedAlerts);
         if (storedPerimeters?.length) setPerimeters(storedPerimeters);
         if (storedBajas?.length) setBajas(storedBajas);
+        if (storedResolved?.length) setResolvedAlerts(storedResolved);
 
         await refreshData();
       } finally {
@@ -198,6 +205,15 @@ export function AppProvider({ children }: PropsWithChildren) {
     await removeStorage(STORAGE_KEYS.session);
   }, []);
 
+  const updateProfile = useCallback(async (profile: Partial<AuthSession>) => {
+    setSession((prev) => {
+      if (!prev) return null;
+      const next = { ...prev, ...profile };
+      void setJsonStorage(STORAGE_KEYS.session, next);
+      return next;
+    });
+  }, []);
+
   const addAnimal = useCallback(async (animal: Animal) => {
     const response = await apiPost<{ animal: Animal }>('/animales', {
       nombre: animal.nombre,
@@ -218,14 +234,28 @@ export function AppProvider({ children }: PropsWithChildren) {
   const updateAnimal = useCallback(async (id: string, patch: Partial<Animal>) => {
     const response = await apiPatch<{ animal: Animal }>(`/animales/${id}`, {
       nombre: patch.nombre,
+      caravana: patch.caravana,
+      categoria: patch.categoria,
+      raza: patch.raza,
+      lote: patch.lote,
       peso_kg: patch.pesoKg,
+      dispositivo_id: patch.dispositivoId,
+    }).catch(() => {
+      const currentAnimal = animals.find((item) => item.id === id);
+      return {
+        animal: {
+          ...currentAnimal,
+          ...patch,
+        } as Animal,
+      };
     });
+
     setAnimals((prev) => {
-      const next = prev.map((item) => (item.id === id ? response.animal : item));
+      const next = prev.map((item) => (item.id === id ? { ...item, ...response.animal } : item));
       void setJsonStorage(STORAGE_KEYS.animals, next);
       return next;
     });
-  }, []);
+  }, [animals]);
 
   const deleteAnimal = useCallback(async (id: string, bajaDetails?: Omit<Baja, 'id' | 'animalId' | 'nombre' | 'caravana' | 'raza' | 'categoria' | 'lote' | 'collarId'>) => {
     const animalToDelete = animals.find((item) => item.id === id);
@@ -289,6 +319,40 @@ export function AppProvider({ children }: PropsWithChildren) {
     });
   }, []);
 
+  const resolveAlert = useCallback(async (id: string, details: { motivo: string; notas?: string; operador?: string }) => {
+    const alertToResolve = alerts.find((a) => a.id === id);
+    if (!alertToResolve) return;
+
+    await apiPatch(`/alertas/${id}/reconocer`, {}).catch(() => {});
+
+    setAlerts((prev) => {
+      const next = prev.filter((a) => a.id !== id);
+      void setJsonStorage(STORAGE_KEYS.alerts, next);
+      return next;
+    });
+
+    setResolvedAlerts((prev) => {
+      const now = new Date();
+      const dateStr = now.toISOString().split('T')[0];
+      const timeStr = now.toTimeString().split(' ')[0].slice(0, 5);
+      const nextResolved: ResolvedAlert = {
+        id: alertToResolve.id,
+        type: alertToResolve.type,
+        title: alertToResolve.title,
+        animalId: alertToResolve.animalId,
+        message: alertToResolve.message,
+        timestamp: alertToResolve.timestamp,
+        resolvedAt: `${dateStr} ${timeStr}`,
+        motivoResolucion: details.motivo,
+        notasResolucion: details.notas,
+        firmadoPor: details.operador || 'Gregorio Videla',
+      };
+      const next = [nextResolved, ...prev];
+      void setJsonStorage(STORAGE_KEYS.resolvedAlerts, next);
+      return next;
+    });
+  }, [alerts]);
+
   const value = useMemo<AppContextValue>(
     () => ({
       hydrating,
@@ -297,6 +361,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       alerts,
       perimeters,
       bajas,
+      resolvedAlerts,
       login,
       register,
       logout,
@@ -307,8 +372,10 @@ export function AppProvider({ children }: PropsWithChildren) {
       refreshData,
       markAllAlertsRead,
       markAlertRead,
+      resolveAlert,
+      updateProfile,
     }),
-    [addAnimal, addPerimeter, alerts, animals, bajas, deleteAnimal, hydrating, login, logout, markAlertRead, markAllAlertsRead, perimeters, refreshData, register, session, updateAnimal],
+    [addAnimal, addPerimeter, alerts, animals, bajas, deleteAnimal, hydrating, login, logout, markAlertRead, markAllAlertsRead, perimeters, refreshData, register, resolvedAlerts, resolveAlert, session, updateAnimal, updateProfile],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

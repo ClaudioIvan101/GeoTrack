@@ -4,6 +4,10 @@ export interface AuthSession {
   email: string;
   fullName: string;
   rememberMe: boolean;
+  phone?: string;
+  farm?: string;
+  defaultLocation?: string;
+  role?: string;
 }
 
 export interface LoginPayload {
@@ -68,4 +72,17 @@ export interface PerimeterDraft {
   name: string;
   lotType: string;
   vertices: PerimeterVertex[];
+}
+
+export interface ResolvedAlert {
+  id: string;
+  type: AppAlertType;
+  title: string;
+  animalId: string;
+  message: string;
+  timestamp: string;
+  resolvedAt: string;
+  motivoResolucion: string;
+  notasResolucion?: string;
+  firmadoPor: string;
 }

@@ -1,12 +1,20 @@
 import { Platform } from 'react-native';
 import { Redirect, Tabs } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors } from '@/constants/colors';
 import { useAppState } from '@/state/AppContext';
 
 export default function TabsLayout() {
   const { session, hydrating } = useAppState();
-  if (!hydrating && !session) return <Redirect href="/(auth)/login" />;
+  const insets = useSafeAreaInsets();
+
+  if (!hydrating && !session) {
+    return <Redirect href="/(auth)/login" />;
+  }
+
+  // Safe bottom padding fallback to push buttons above Samsung's bar
+  const safeBottom = Math.max(insets.bottom, Platform.OS === 'android' ? 24 : 0);
 
   return (
     <Tabs
@@ -15,20 +23,16 @@ export default function TabsLayout() {
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.tabInactive,
         tabBarStyle: {
-          position: 'absolute',
-          bottom: Platform.OS === 'ios' ? 28 : 20,
-          left: 16,
-          right: 16,
           backgroundColor: '#FFFFFF',
-          borderRadius: 24,
-          height: 66,
-          paddingBottom: Platform.OS === 'ios' ? 8 : 10,
+          height: 60 + safeBottom,
+          paddingBottom: safeBottom + 6,
           paddingTop: 8,
-          borderTopWidth: 0,
+          borderTopWidth: 1,
+          borderTopColor: 'rgba(6, 35, 34, 0.06)',
           shadowColor: '#000000',
-          shadowOffset: { width: 0, height: 10 },
-          shadowOpacity: 0.12,
-          shadowRadius: 12,
+          shadowOffset: { width: 0, height: -3 },
+          shadowOpacity: 0.04,
+          shadowRadius: 8,
           elevation: 8,
         },
         tabBarLabelStyle: { fontSize: 9, fontWeight: '700', letterSpacing: 0.5 },

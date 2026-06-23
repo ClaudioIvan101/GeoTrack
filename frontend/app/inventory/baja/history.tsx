@@ -162,7 +162,7 @@ export default function HistoryBajasScreen() {
                     <>
                       <Text style={styles.sectionLabel}>Notas del Responsable</Text>
                       <View style={styles.notesBox}>
-                        <Text style={styles.notesText}>{selectedBaja.notes}</Text>
+                        <Text style={styles.notesText}>{selectedBaja.notas}</Text>
                       </View>
                     </>
                   )}

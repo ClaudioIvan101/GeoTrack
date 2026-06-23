@@ -101,19 +101,28 @@ export default function AlertsScreen() {
             {unreadCount > 0 ? `${unreadCount} sin revisar` : 'Todo al día'}
           </Text>
         </View>
-        <Pressable
-          style={[styles.filterToggleBtn, unreadOnly && styles.filterToggleBtnActive]}
-          onPress={() => setUnreadOnly((prev) => !prev)}
-        >
-          <MaterialCommunityIcons
-            name="filter-variant"
-            size={16}
-            color={unreadOnly ? '#FFFFFF' : '#7D491C'}
-          />
-          <Text style={[styles.filterToggleBtnText, unreadOnly && styles.filterToggleBtnTextActive]}>
-            {unreadOnly ? 'Todas' : 'Sin leer'}
-          </Text>
-        </Pressable>
+        <View style={styles.headerActions}>
+          <Pressable
+            style={styles.archiveBtn}
+            onPress={() => router.push('/alerts/archive')}
+          >
+            <MaterialCommunityIcons name="archive-check-outline" size={20} color="#7D491C" />
+            <Text style={styles.archiveBtnText}>Archivo</Text>
+          </Pressable>
+          <Pressable
+            style={[styles.filterToggleBtn, unreadOnly && styles.filterToggleBtnActive]}
+            onPress={() => setUnreadOnly((prev) => !prev)}
+          >
+            <MaterialCommunityIcons
+              name="filter-variant"
+              size={16}
+              color={unreadOnly ? '#FFFFFF' : '#7D491C'}
+            />
+            <Text style={[styles.filterToggleBtnText, unreadOnly && styles.filterToggleBtnTextActive]}>
+              {unreadOnly ? 'Todas' : 'Sin leer'}
+            </Text>
+          </Pressable>
+        </View>
       </View>
 
       {/* Legend Row */}
@@ -195,7 +204,7 @@ export default function AlertsScreen() {
 
           return (
             <Pressable
-              onPress={() => void markAlertRead(item.id)}
+              onPress={() => router.push({ pathname: '/alerts/active/[id]', params: { id: item.id } })}
               style={[
                 styles.alertCard,
                 {
@@ -237,7 +246,7 @@ export default function AlertsScreen() {
 
                     <Pressable
                       style={[styles.actionBtnOutline, { borderColor: `${cfg.color}40` }]}
-                      onPress={() => router.push('/map')}
+                      onPress={() => router.push({ pathname: '/alerts/active/[id]', params: { id: item.id } })}
                     >
                       <Text style={[styles.actionBtnOutlineText, { color: cfg.color }]}>Ver detalles</Text>
                       <MaterialCommunityIcons name="chevron-right" size={14} color={cfg.color} />
@@ -302,6 +311,27 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 20,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  archiveBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 40,
+    paddingHorizontal: 12,
+    borderRadius: 20,
+    backgroundColor: 'rgba(125, 73, 28, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(125, 73, 28, 0.15)',
+    gap: 4,
+  },
+  archiveBtnText: {
+    color: '#7D491C',
+    fontSize: 13,
+    fontWeight: '700',
   },
   title: {
     fontSize: 24,

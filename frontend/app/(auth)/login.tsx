@@ -227,7 +227,11 @@ export default function LoginScreen() {
               </View>
               <Text style={styles.logoText}>ALERTA</Text>
             </View>
-            <Text style={styles.logoSubtitle}>Monitoreo Ganadero</Text>
+            <View style={styles.logoSubtitleRow}>
+              <View style={styles.logoLine} />
+              <Text style={styles.logoSubtitle}>Monitoreo Ganadero</Text>
+              <View style={styles.logoLine} />
+            </View>
           </View>
 
           {view === 'forgot' ? (
@@ -436,13 +440,25 @@ const styles = StyleSheet.create({
     color: '#000000',
     letterSpacing: -1,
   },
+  logoSubtitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: 250,
+    marginTop: 8,
+    gap: 10,
+  },
+  logoLine: {
+    flex: 1,
+    height: 1.2,
+    backgroundColor: 'rgba(15, 15, 16, 0.15)',
+  },
   logoSubtitle: {
-    fontSize: 10,
-    color: 'rgba(15, 15, 16, 0.4)',
+    fontSize: 9.5,
+    color: 'rgba(15, 15, 16, 0.45)',
     fontWeight: '700',
     textTransform: 'uppercase',
     letterSpacing: 1.5,
-    marginTop: 6,
+    textAlign: 'center',
   },
   welcomeRow: {
     flexDirection: 'row',

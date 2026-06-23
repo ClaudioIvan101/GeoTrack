@@ -87,7 +87,10 @@ export default function SettingsScreen() {
       </View>
 
       {/* Tarjeta de perfil */}
-      <View style={styles.profileCard}>
+      <Pressable
+        style={styles.profileCard}
+        onPress={() => router.push('/settings/profile')}
+      >
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>
             {getInitials(session?.fullName || 'Gregorio Videla')}
@@ -96,10 +99,11 @@ export default function SettingsScreen() {
         <View style={styles.profileInfo}>
           <Text style={styles.profileName}>{session?.fullName || 'Gregorio Videla'}</Text>
           <Text style={styles.profileRole}>
-            Dueño de Estancia · La Margarita
+            {session?.role || 'Dueño de Estancia'} · {session?.farm || 'La Margarita'}
           </Text>
         </View>
-      </View>
+        <ChevronRight size={18} color="rgba(15, 15, 16, 0.3)" />
+      </Pressable>
 
       {/* SECCIÓN OPERATIVA */}
       <View style={styles.section}>
@@ -127,7 +131,7 @@ export default function SettingsScreen() {
           {/* Fila 2 */}
           <Pressable
             style={styles.row}
-            onPress={() => router.push('/geofences/new')}
+            onPress={() => router.push('/geofences' as any)}
           >
             <View style={styles.rowLeft}>
               <View style={styles.rowIconCircle}>
@@ -135,7 +139,7 @@ export default function SettingsScreen() {
               </View>
               <View>
                 <Text style={styles.rowTitle}>Potreros y Lotes</Text>
-                <Text style={styles.rowSubtitle}>Editar nombre de perímetros</Text>
+                <Text style={styles.rowSubtitle}>Ver y administrar perímetros</Text>
               </View>
             </View>
             <ChevronRight size={18} color="rgba(15, 15, 16, 0.3)" />
@@ -165,6 +169,48 @@ export default function SettingsScreen() {
             >
               <View style={[styles.toggleCircle, { alignSelf: offlineMap ? 'flex-end' : 'flex-start' }]} />
             </View>
+          </Pressable>
+        </View>
+      </View>
+
+      {/* SECCIÓN DATOS Y REPORTES */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Datos y Reportes</Text>
+        <View style={styles.sectionBody}>
+          {/* Fila 1 */}
+          <Pressable
+            style={styles.row}
+            onPress={() => router.push('/settings/reports' as any)}
+          >
+            <View style={styles.rowLeft}>
+              <View style={styles.rowIconCircle}>
+                <MaterialCommunityIcons name="chart-bar" size={18} color="#000000" />
+              </View>
+              <View>
+                <Text style={styles.rowTitle}>Reportes y Estadísticas</Text>
+                <Text style={styles.rowSubtitle}>Análisis de rodeo y alertas</Text>
+              </View>
+            </View>
+            <ChevronRight size={18} color="rgba(15, 15, 16, 0.3)" />
+          </Pressable>
+
+          <View style={styles.rowDivider} />
+
+          {/* Fila 2 */}
+          <Pressable
+            style={styles.row}
+            onPress={() => router.push('/settings/reports/export' as any)}
+          >
+            <View style={styles.rowLeft}>
+              <View style={styles.rowIconCircle}>
+                <MaterialCommunityIcons name="file-export-outline" size={18} color="#000000" />
+              </View>
+              <View>
+                <Text style={styles.rowTitle}>Exportar Datos</Text>
+                <Text style={styles.rowSubtitle}>Descargar registros del establecimiento</Text>
+              </View>
+            </View>
+            <ChevronRight size={18} color="rgba(15, 15, 16, 0.3)" />
           </Pressable>
         </View>
       </View>
@@ -250,6 +296,25 @@ export default function SettingsScreen() {
               <View>
                 <Text style={styles.rowTitle}>Soporte</Text>
                 <Text style={styles.rowSubtitle}>Ayuda técnica por WhatsApp</Text>
+              </View>
+            </View>
+            <ChevronRight size={18} color="rgba(15, 15, 16, 0.3)" />
+          </Pressable>
+
+          <View style={styles.rowDivider} />
+
+          {/* Fila 3 */}
+          <Pressable
+            style={styles.row}
+            onPress={() => router.push('/settings/about')}
+          >
+            <View style={styles.rowLeft}>
+              <View style={styles.rowIconCircle}>
+                <MaterialCommunityIcons name="information-outline" size={18} color="#000000" />
+              </View>
+              <View>
+                <Text style={styles.rowTitle}>Acerca de</Text>
+                <Text style={styles.rowSubtitle}>Términos, Privacidad y Licencias</Text>
               </View>
             </View>
             <ChevronRight size={18} color="rgba(15, 15, 16, 0.3)" />

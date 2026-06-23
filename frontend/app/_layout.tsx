@@ -16,6 +16,16 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="geofences/new" />
           <Stack.Screen name="inventory/baja/history" />
+          <Stack.Screen name="alerts/active/[id]" />
+          <Stack.Screen name="alerts/resolve/[id]" />
+          <Stack.Screen name="alerts/archive" />
+          <Stack.Screen name="settings/about" />
+          <Stack.Screen name="settings/profile" />
+          <Stack.Screen name="geofences/index" />
+          <Stack.Screen name="geofences/[id]" />
+          <Stack.Screen name="geofences/perimeter/[id]" />
+          <Stack.Screen name="settings/reports" />
+          <Stack.Screen name="settings/reports/export" />
         </Stack>
       </AppProvider>
     </SafeAreaProvider>
