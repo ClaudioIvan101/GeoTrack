@@ -48,10 +48,10 @@ export default function ChangePasswordScreen() {
       <View style={[styles.successContainer, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 40 }]}>
         <Stack.Screen options={{ headerShown: false }} />
         
-        {/* Header */}
+        {/* Cabecera */}
         <View style={styles.successHeader}>
           <Pressable
-            onClick={() => router.back()}
+            onPress={() => router.back()}
             style={styles.backBtnRound}
           >
             <ArrowLeft size={20} color="#000000" />
@@ -86,7 +86,7 @@ export default function ChangePasswordScreen() {
     >
       <Stack.Screen options={{ headerShown: false }} />
 
-      {/* Header */}
+      {/* Cabecera */}
       <View style={styles.header}>
         <Pressable
           onPress={() => router.back()}
@@ -217,7 +217,7 @@ function PasswordField({
   );
 }
 
-// Importing MaterialCommunityIcons from expo vector icons
+// Importación de MaterialCommunityIcons desde expo vector icons
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 const styles = StyleSheet.create({

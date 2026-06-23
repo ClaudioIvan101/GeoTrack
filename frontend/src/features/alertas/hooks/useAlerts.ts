@@ -45,7 +45,7 @@ export const useAlerts = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Simulate fetching data
+    // Simula la obtención de datos
     setTimeout(() => {
       setAlertas(mockAlertas);
       setLoading(false);

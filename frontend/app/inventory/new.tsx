@@ -28,6 +28,7 @@ export default function NewAnimalScreen() {
     caravana: '',
     categoria: 'Vaca',
     raza: '',
+    lote: '',
     pesoKg: '',
     sensorLoRaId: '',
   });

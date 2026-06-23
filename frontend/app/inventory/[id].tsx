@@ -9,12 +9,11 @@ import { MobileTelemetryControl } from '@/features/simulation/components/MobileT
 
 export default function AnimalDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { animals, updateAnimal, deleteAnimal } = useAppState();
+  const { animals, updateAnimal } = useAppState();
   const animal = useMemo(() => animals.find((item) => item.id === id), [animals, id]);
 
   const [editing, setEditing] = useState(false);
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
-  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
   const [draftName, setDraftName] = useState(animal?.nombre ?? '');
   const [draftLot, setDraftLot] = useState(animal?.lote ?? '');
@@ -93,7 +92,7 @@ export default function AnimalDetailScreen() {
             <>
               <Button label="Editar datos" icon="pencil-outline" onPress={() => setEditing(true)} />
               <Button label="Ver en mapa" variant="outline" icon="map-marker-outline" onPress={() => router.push('/map' as any)} />
-              <Button label="Eliminar animal" color="danger" variant="ghost" icon="delete-outline" onPress={() => setConfirmDeleteOpen(true)} />
+              <Button label="Dar de baja" color="danger" variant="ghost" icon="delete-outline" onPress={() => router.push(`/inventory/baja/${animal.id}` as any)} />
             </>
           ) : (
             <>
@@ -115,20 +114,6 @@ export default function AnimalDetailScreen() {
         onConfirm={() => {
           setConfirmCancelOpen(false);
           setEditing(false);
-        }}
-      />
-
-      <ConfirmModal
-        visible={confirmDeleteOpen}
-        title="Eliminar animal"
-        description="Esta accion no se puede deshacer."
-        confirmLabel="Eliminar"
-        cancelLabel="Cancelar"
-        tone="danger"
-        onCancel={() => setConfirmDeleteOpen(false)}
-        onConfirm={() => {
-          setConfirmDeleteOpen(false);
-          void deleteAnimal(animal.id).then(() => router.replace('/(tabs)/inventory'));
         }}
       />
 

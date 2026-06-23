@@ -83,11 +83,11 @@ export default function RegisterScreen() {
         cancelLabel="Cerrar"
         onCancel={() => {
           setSuccessOpen(false);
-          router.replace('/(tabs)');
+          router.replace('/select-establishment');
         }}
         onConfirm={() => {
           setSuccessOpen(false);
-          router.replace('/(tabs)');
+          router.replace('/select-establishment');
         }}
       />
     </View>

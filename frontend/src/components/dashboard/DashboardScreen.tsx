@@ -25,7 +25,7 @@ export function DashboardScreen() {
           </Pressable>
         </View>
 
-        {/* Metric Cards */}
+        {/* Tarjetas de métricas */}
         <View style={styles.metricsRow}>
           <View style={styles.metricCard}>
             <View style={[styles.iconWrapper, styles.primaryIconBg]}>
@@ -48,7 +48,7 @@ export function DashboardScreen() {
           </View>
         </View>
 
-        {/* Quick Action Buttons */}
+        {/* Botones de acción rápida */}
         <View style={styles.quickActionsRow}>
           <Pressable
             style={[styles.actionBtn, styles.shadowPrimary]}
@@ -67,7 +67,7 @@ export function DashboardScreen() {
           </Pressable>
         </View>
 
-        {/* Status Strip */}
+        {/* Barra de estado */}
         <View style={styles.statusStrip}>
           <View style={styles.statusBox}>
             <Text style={styles.statusValue}>118</Text>
@@ -83,11 +83,11 @@ export function DashboardScreen() {
           </View>
         </View>
 
-        {/* Recent Activity */}
+        {/* Actividad reciente */}
         <View style={styles.activitySection}>
           <Text style={styles.activityTitle}>Actividad reciente</Text>
           <View style={styles.alertsList}>
-            {/* Alert 1 */}
+            {/* Alerta 1 */}
             <Pressable
               style={[styles.alertListItem, styles.dangerAlertBg]}
               onPress={() => router.push('/(tabs)/alerts')}
@@ -102,7 +102,7 @@ export function DashboardScreen() {
               <ChevronDown size={14} color="rgba(15, 15, 16, 0.3)" style={{ transform: [{ rotate: '-90deg' }] }} />
             </Pressable>
 
-            {/* Alert 2 */}
+            {/* Alerta 2 */}
             <Pressable
               style={[styles.alertListItem, styles.warningAlertBg]}
               onPress={() => router.push('/(tabs)/alerts')}
@@ -117,7 +117,7 @@ export function DashboardScreen() {
               <ChevronDown size={14} color="rgba(15, 15, 16, 0.3)" style={{ transform: [{ rotate: '-90deg' }] }} />
             </Pressable>
 
-            {/* Alert 3 */}
+            {/* Alerta 3 */}
             <Pressable
               style={[styles.alertListItem, styles.infoAlertBg]}
               onPress={() => router.push('/(tabs)/alerts')}
@@ -147,7 +147,7 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: 16,
     paddingTop: 16,
-    paddingBottom: 40,
+    paddingBottom: 110,
   },
   headerRow: {
     flexDirection: 'row',

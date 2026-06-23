@@ -111,7 +111,7 @@ const card = StyleSheet.create({
     fontWeight: '500',
     color: colors.text,
     marginBottom: spacing.md,
-    marginLeft: 56, // align with title
+    marginLeft: 56, // alinear con el título
   },
   footer: {
     flexDirection: 'row',
@@ -122,7 +122,7 @@ const card = StyleSheet.create({
   actions: {
     flexDirection: 'row',
     gap: spacing.sm,
-    marginLeft: 56, // align with title
+    marginLeft: 56, // alinear con el título
   },
   timestamp: {
     fontSize: 12,

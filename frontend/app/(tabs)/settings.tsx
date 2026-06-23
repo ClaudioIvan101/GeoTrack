@@ -76,17 +76,17 @@ export default function SettingsScreen() {
   return (
     <ScrollView
       style={styles.screen}
-      contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 40 }}
+      contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 110 }}
       showsVerticalScrollIndicator={false}
     >
       <Stack.Screen options={{ headerShown: false }} />
 
-      {/* Header */}
+      {/* Cabecera */}
       <View style={styles.header}>
         <Text style={styles.title}>Mi Perfil</Text>
       </View>
 
-      {/* Profile Card */}
+      {/* Tarjeta de perfil */}
       <View style={styles.profileCard}>
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>
@@ -101,11 +101,11 @@ export default function SettingsScreen() {
         </View>
       </View>
 
-      {/* OPERATIVA SECTION */}
+      {/* SECCIÓN OPERATIVA */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Operativa</Text>
         <View style={styles.sectionBody}>
-          {/* Row 1 */}
+          {/* Fila 1 */}
           <Pressable
             style={styles.row}
             onPress={() => router.push('/inventory/new')}
@@ -124,7 +124,7 @@ export default function SettingsScreen() {
 
           <View style={styles.rowDivider} />
 
-          {/* Row 2 */}
+          {/* Fila 2 */}
           <Pressable
             style={styles.row}
             onPress={() => router.push('/geofences/new')}
@@ -143,7 +143,7 @@ export default function SettingsScreen() {
 
           <View style={styles.rowDivider} />
 
-          {/* Row 3 - Toggle */}
+          {/* Fila 3 - Interruptor */}
           <Pressable
             style={styles.row}
             onPress={() => setOfflineMap(!offlineMap)}
@@ -169,11 +169,11 @@ export default function SettingsScreen() {
         </View>
       </View>
 
-      {/* HARDWARE LoRaWAN SECTION */}
+      {/* SECCIÓN HARDWARE LoRaWAN */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Hardware LoRaWAN</Text>
         <View style={styles.sectionBody}>
-          {/* Row 1 */}
+          {/* Fila 1 */}
           <Pressable style={styles.row}>
             <View style={styles.rowLeft}>
               <View style={styles.rowIconCircle}>
@@ -189,7 +189,7 @@ export default function SettingsScreen() {
 
           <View style={styles.rowDivider} />
 
-          {/* Row 2 - Toggle */}
+          {/* Fila 2 - Interruptor */}
           <Pressable
             style={styles.row}
             onPress={() => setGatewayNotif(!gatewayNotif)}
@@ -215,11 +215,11 @@ export default function SettingsScreen() {
         </View>
       </View>
 
-      {/* CUENTA SECTION */}
+      {/* SECCIÓN CUENTA */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Cuenta</Text>
         <View style={styles.sectionBody}>
-          {/* Row 1 */}
+          {/* Fila 1 */}
           <Pressable
             style={styles.row}
             onPress={() => router.push('/settings/password')}
@@ -238,7 +238,7 @@ export default function SettingsScreen() {
 
           <View style={styles.rowDivider} />
 
-          {/* Row 2 */}
+          {/* Fila 2 */}
           <Pressable
             style={styles.row}
             onPress={handleSupport}
@@ -257,7 +257,7 @@ export default function SettingsScreen() {
         </View>
       </View>
 
-      {/* Logout Button */}
+      {/* Botón de cerrar sesión */}
       <View style={styles.logoutContainer}>
         <Pressable
           style={styles.logoutBtn}

@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { Redirect, Tabs } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors } from '@/constants/colors';
@@ -14,12 +15,21 @@ export default function TabsLayout() {
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.tabInactive,
         tabBarStyle: {
-          backgroundColor: colors.tabBar,
-          borderTopColor: colors.border,
-          borderTopWidth: 1,
-          height: 72,
-          paddingBottom: 12,
-          paddingTop: 10,
+          position: 'absolute',
+          bottom: Platform.OS === 'ios' ? 28 : 20,
+          left: 16,
+          right: 16,
+          backgroundColor: '#FFFFFF',
+          borderRadius: 24,
+          height: 66,
+          paddingBottom: Platform.OS === 'ios' ? 8 : 10,
+          paddingTop: 8,
+          borderTopWidth: 0,
+          shadowColor: '#000000',
+          shadowOffset: { width: 0, height: 10 },
+          shadowOpacity: 0.12,
+          shadowRadius: 12,
+          elevation: 8,
         },
         tabBarLabelStyle: { fontSize: 9, fontWeight: '700', letterSpacing: 0.5 },
       }}

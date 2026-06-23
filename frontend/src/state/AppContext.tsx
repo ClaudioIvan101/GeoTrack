@@ -5,11 +5,28 @@ import type { AppAlert, AuthSession, LoginPayload, PerimeterDraft, RegisterPaylo
 import { getJsonStorage, removeStorage, setJsonStorage } from '@/lib/storage';
 import { apiDelete, apiGet, apiPatch, apiPost } from '@/api/client';
 
+export type Baja = {
+  id: string;
+  animalId: string;
+  nombre: string;
+  caravana: string;
+  raza: string;
+  categoria: string;
+  lote?: string;
+  collarId?: string;
+  motivo: 'muerte' | 'venta' | 'perdida' | 'retiro';
+  causaEspecifica?: string;
+  destino?: string;
+  fecha: string;
+  notas?: string;
+};
+
 const STORAGE_KEYS = {
   session: 'yalerta/session',
   animals: 'yalerta/animals',
   alerts: 'yalerta/alerts',
   perimeters: 'yalerta/perimeters',
+  bajas: 'yalerta/bajas',
 } as const;
 
 type BackendAlert = {
@@ -29,12 +46,13 @@ type AppContextValue = {
   animals: Animal[];
   alerts: AppAlert[];
   perimeters: PerimeterDraft[];
+  bajas: Baja[];
   login: (payload: LoginPayload) => Promise<void>;
   register: (payload: RegisterPayload) => Promise<void>;
   logout: () => Promise<void>;
   addAnimal: (animal: Animal) => Promise<void>;
   updateAnimal: (id: string, patch: Partial<Animal>) => Promise<void>;
-  deleteAnimal: (id: string) => Promise<void>;
+  deleteAnimal: (id: string, bajaDetails?: Omit<Baja, 'id' | 'animalId' | 'nombre' | 'caravana' | 'raza' | 'categoria' | 'lote' | 'collarId'>) => Promise<void>;
   addPerimeter: (perimeter: PerimeterDraft) => Promise<void>;
   refreshData: () => Promise<void>;
   markAllAlertsRead: () => Promise<void>;
@@ -80,6 +98,7 @@ export function AppProvider({ children }: PropsWithChildren) {
   const [animals, setAnimals] = useState<Animal[]>(MOCK_ANIMALES);
   const [alerts, setAlerts] = useState<AppAlert[]>([]);
   const [perimeters, setPerimeters] = useState<PerimeterDraft[]>([]);
+  const [bajas, setBajas] = useState<Baja[]>([]);
 
   const refreshData = useCallback(async () => {
     const [apiAnimals, apiAlerts] = await Promise.all([
@@ -104,11 +123,12 @@ export function AppProvider({ children }: PropsWithChildren) {
 
     async function hydrate() {
       try {
-        const [storedSession, storedAnimals, storedAlerts, storedPerimeters] = await Promise.all([
+        const [storedSession, storedAnimals, storedAlerts, storedPerimeters, storedBajas] = await Promise.all([
           getJsonStorage<AuthSession>(STORAGE_KEYS.session),
           getJsonStorage<Animal[]>(STORAGE_KEYS.animals),
           getJsonStorage<AppAlert[]>(STORAGE_KEYS.alerts),
           getJsonStorage<PerimeterDraft[]>(STORAGE_KEYS.perimeters),
+          getJsonStorage<Baja[]>(STORAGE_KEYS.bajas),
         ]);
 
         if (!active) return;
@@ -117,6 +137,7 @@ export function AppProvider({ children }: PropsWithChildren) {
         if (storedAnimals?.length) setAnimals(storedAnimals);
         if (storedAlerts?.length) setAlerts(storedAlerts);
         if (storedPerimeters?.length) setPerimeters(storedPerimeters);
+        if (storedBajas?.length) setBajas(storedBajas);
 
         await refreshData();
       } finally {
@@ -206,14 +227,35 @@ export function AppProvider({ children }: PropsWithChildren) {
     });
   }, []);
 
-  const deleteAnimal = useCallback(async (id: string) => {
+  const deleteAnimal = useCallback(async (id: string, bajaDetails?: Omit<Baja, 'id' | 'animalId' | 'nombre' | 'caravana' | 'raza' | 'categoria' | 'lote' | 'collarId'>) => {
+    const animalToDelete = animals.find((item) => item.id === id);
+
     await apiDelete(`/animales/${id}`);
     setAnimals((prev) => {
       const next = prev.filter((item) => item.id !== id);
       void setJsonStorage(STORAGE_KEYS.animals, next);
       return next;
     });
-  }, []);
+
+    if (animalToDelete && bajaDetails) {
+      setBajas((prev) => {
+        const newBaja: Baja = {
+          id: `baja-${Date.now()}`,
+          animalId: animalToDelete.id,
+          nombre: animalToDelete.nombre,
+          caravana: animalToDelete.caravana,
+          raza: animalToDelete.raza,
+          categoria: animalToDelete.categoria,
+          lote: animalToDelete.lote,
+          collarId: animalToDelete.sensorLoRaId,
+          ...bajaDetails,
+        };
+        const next = [newBaja, ...prev];
+        void setJsonStorage(STORAGE_KEYS.bajas, next);
+        return next;
+      });
+    }
+  }, [animals]);
 
   const addPerimeter = useCallback(async (perimeter: PerimeterDraft) => {
     await apiPost('/potreros', {
@@ -254,6 +296,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       animals,
       alerts,
       perimeters,
+      bajas,
       login,
       register,
       logout,
@@ -265,7 +308,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       markAllAlertsRead,
       markAlertRead,
     }),
-    [addAnimal, addPerimeter, alerts, animals, deleteAnimal, hydrating, login, logout, markAlertRead, markAllAlertsRead, perimeters, refreshData, register, session, updateAnimal],
+    [addAnimal, addPerimeter, alerts, animals, bajas, deleteAnimal, hydrating, login, logout, markAlertRead, markAllAlertsRead, perimeters, refreshData, register, session, updateAnimal],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

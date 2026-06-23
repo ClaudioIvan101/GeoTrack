@@ -41,7 +41,7 @@ export default function InventoryScreen() {
     <View style={styles.container}>
       <Stack.Screen options={{ headerShown: false }} />
 
-      {/* Header */}
+      {/* Cabecera */}
       <View style={styles.header}>
         <Text style={styles.title}>Listado</Text>
         <Pressable
@@ -52,7 +52,7 @@ export default function InventoryScreen() {
         </Pressable>
       </View>
 
-      {/* Search Bar */}
+      {/* Barra de búsqueda */}
       <View style={styles.searchWrap}>
         <MaterialCommunityIcons name="magnify" size={20} color="rgba(15, 15, 16, 0.4)" style={styles.searchIcon} />
         <TextInput
@@ -78,7 +78,7 @@ export default function InventoryScreen() {
         </Text>
       )}
 
-      {/* Animals List */}
+      {/* Lista de animales */}
       {filtered.length > 0 ? (
         <FlatList
           data={filtered}
@@ -95,7 +95,7 @@ export default function InventoryScreen() {
                 ]}
               >
                 <View style={styles.cardPadding}>
-                  {/* Animal Info */}
+                  {/* Información del animal */}
                   <View style={styles.rowHeader}>
                     <View style={styles.rowIcon}>
                       <MaterialCommunityIcons name="paw" size={22} color="#7D491C" />
@@ -104,7 +104,7 @@ export default function InventoryScreen() {
                       <Text style={styles.rowTitle}>{item.nombre}</Text>
                       <Text style={styles.rowSubtitle}>{item.caravana}</Text>
                     </View>
-                    {/* Battery Pill */}
+                    {/* Indicador de batería */}
                     <View style={[styles.batteryPill, { backgroundColor: cfg.bg }]}>
                       <MaterialCommunityIcons name={cfg.icon as any} size={13} color={cfg.color} />
                       <Text style={[styles.batteryText, { color: cfg.color }]}>
@@ -113,7 +113,7 @@ export default function InventoryScreen() {
                     </View>
                   </View>
 
-                  {/* Actions Row */}
+                  {/* Fila de acciones */}
                   <View style={styles.rowActions}>
                     <Pressable
                       style={styles.actionBtnSolid}
@@ -137,7 +137,7 @@ export default function InventoryScreen() {
           }}
         />
       ) : (
-        /* Empty / Not Found State */
+        /* Estado vacío / no encontrado */
         <View style={styles.emptyContainer}>
           <View style={styles.emptyIconCircle}>
             <MaterialCommunityIcons name="magnify-minus" size={36} color="rgba(15, 15, 16, 0.2)" />
@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   list: {
-    paddingBottom: 40,
+    paddingBottom: 110,
     gap: 12,
   },
   rowCard: {

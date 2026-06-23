@@ -7,3 +7,6 @@ build
 backend/dist
 frontend/.env
 backend/.env
+prompt.md
+prompt2.md
+pantallas.txt

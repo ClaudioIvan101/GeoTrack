@@ -411,7 +411,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
   list: {
-    paddingBottom: 40,
+    paddingBottom: 110,
     gap: 12,
   },
   alertCard: {

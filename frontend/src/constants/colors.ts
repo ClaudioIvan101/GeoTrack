@@ -1,4 +1,4 @@
-/** Y-Alerta design tokens aligned to prototype aesthetic */
+/** Tokens de diseño de Y-Alerta alineados a la estética del prototipo */
 export const colors = {
   background: '#FFFFFF',
   surface: '#FFFFFF',
@@ -27,7 +27,7 @@ export const colors = {
   success: '#166534',
   successSoft: '#F0FDF4',
 
-  // Compatibility aliases for legacy modules
+  // Alias de compatibilidad para módulos heredados
   stone: '#F2F2F2',
   scarlet: '#D32F2F',
   emerald: '#166534',

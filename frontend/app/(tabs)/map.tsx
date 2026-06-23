@@ -308,7 +308,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   dashboardContainer: {
-    bottom: spacing.xl,
+    bottom: 96,
     left: spacing.lg,
     position: 'absolute',
     right: spacing.lg,
