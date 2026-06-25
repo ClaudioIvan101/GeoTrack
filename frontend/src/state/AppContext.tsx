@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
 import type { Animal } from '@/features/rodeo/types/animal.types';
 import { MOCK_ANIMALES } from '@/mocks/estancia.mock';
 import type { AppAlert, AuthSession, LoginPayload, PerimeterDraft, RegisterPayload, ResolvedAlert } from '@/types/app.types';
@@ -28,6 +28,7 @@ const STORAGE_KEYS = {
   perimeters: 'yalerta/perimeters',
   bajas: 'yalerta/bajas',
   resolvedAlerts: 'yalerta/resolved_alerts',
+  deletedAnimals: 'yalerta/deleted_animals',
 } as const;
 
 type BackendAlert = {
@@ -104,6 +105,8 @@ export function AppProvider({ children }: PropsWithChildren) {
   const [perimeters, setPerimeters] = useState<PerimeterDraft[]>([]);
   const [bajas, setBajas] = useState<Baja[]>([]);
   const [resolvedAlerts, setResolvedAlerts] = useState<ResolvedAlert[]>([]);
+  const [deletedAnimalIds, setDeletedAnimalIds] = useState<string[]>([]);
+  const deletedAnimalIdsRef = useRef<string[]>([]);
 
   const refreshData = useCallback(async () => {
     const [apiAnimals, apiAlerts] = await Promise.all([
@@ -112,8 +115,9 @@ export function AppProvider({ children }: PropsWithChildren) {
     ]);
 
     if (apiAnimals?.animales) {
-      setAnimals(apiAnimals.animales);
-      await setJsonStorage(STORAGE_KEYS.animals, apiAnimals.animales);
+      const nextAnimals = apiAnimals.animales.filter((animal) => !deletedAnimalIdsRef.current.includes(animal.id));
+      setAnimals(nextAnimals);
+      await setJsonStorage(STORAGE_KEYS.animals, nextAnimals);
     }
 
     if (apiAlerts?.alertas) {
@@ -122,6 +126,10 @@ export function AppProvider({ children }: PropsWithChildren) {
       await setJsonStorage(STORAGE_KEYS.alerts, mapped);
     }
   }, []);
+
+  useEffect(() => {
+    deletedAnimalIdsRef.current = deletedAnimalIds;
+  }, [deletedAnimalIds]);
 
   useEffect(() => {
     let active = true;
@@ -136,15 +144,23 @@ export function AppProvider({ children }: PropsWithChildren) {
           getJsonStorage<Baja[]>(STORAGE_KEYS.bajas),
           getJsonStorage<ResolvedAlert[]>(STORAGE_KEYS.resolvedAlerts),
         ]);
+        const storedDeletedAnimals = await getJsonStorage<string[]>(STORAGE_KEYS.deletedAnimals);
 
         if (!active) return;
 
         if (storedSession) setSession(storedSession);
-        if (storedAnimals?.length) setAnimals(storedAnimals);
         if (storedAlerts?.length) setAlerts(storedAlerts);
         if (storedPerimeters?.length) setPerimeters(storedPerimeters);
         if (storedBajas?.length) setBajas(storedBajas);
         if (storedResolved?.length) setResolvedAlerts(storedResolved);
+        if (storedDeletedAnimals?.length) {
+          deletedAnimalIdsRef.current = storedDeletedAnimals;
+          setDeletedAnimalIds(storedDeletedAnimals);
+        }
+        if (storedAnimals?.length) {
+          const nextAnimals = storedAnimals.filter((animal) => !storedDeletedAnimals?.includes(animal.id));
+          setAnimals(nextAnimals);
+        }
 
         await refreshData();
       } finally {
@@ -259,17 +275,12 @@ export function AppProvider({ children }: PropsWithChildren) {
 
   const deleteAnimal = useCallback(async (id: string, bajaDetails?: Omit<Baja, 'id' | 'animalId' | 'nombre' | 'caravana' | 'raza' | 'categoria' | 'lote' | 'collarId'>) => {
     const animalToDelete = animals.find((item) => item.id === id);
+    if (!animalToDelete) {
+      throw new Error('Animal no encontrado');
+    }
 
-    await apiDelete(`/animales/${id}`);
-    setAnimals((prev) => {
-      const next = prev.filter((item) => item.id !== id);
-      void setJsonStorage(STORAGE_KEYS.animals, next);
-      return next;
-    });
-
-    if (animalToDelete && bajaDetails) {
-      setBajas((prev) => {
-        const newBaja: Baja = {
+    const newBaja: Baja | null = bajaDetails
+      ? {
           id: `baja-${Date.now()}`,
           animalId: animalToDelete.id,
           nombre: animalToDelete.nombre,
@@ -279,12 +290,31 @@ export function AppProvider({ children }: PropsWithChildren) {
           lote: animalToDelete.lote,
           collarId: animalToDelete.sensorLoRaId,
           ...bajaDetails,
-        };
+        }
+      : null;
+
+    setAnimals((prev) => {
+      const next = prev.filter((item) => item.id !== id);
+      void setJsonStorage(STORAGE_KEYS.animals, next);
+      return next;
+    });
+
+    setDeletedAnimalIds((prev) => {
+      const next = prev.includes(id) ? prev : [id, ...prev];
+      deletedAnimalIdsRef.current = next;
+      void setJsonStorage(STORAGE_KEYS.deletedAnimals, next);
+      return next;
+    });
+
+    if (newBaja) {
+      setBajas((prev) => {
         const next = [newBaja, ...prev];
         void setJsonStorage(STORAGE_KEYS.bajas, next);
         return next;
       });
     }
+
+    await apiDelete(`/animales/${id}`).catch(() => null);
   }, [animals]);
 
   const addPerimeter = useCallback(async (perimeter: PerimeterDraft) => {

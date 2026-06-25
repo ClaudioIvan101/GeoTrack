@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View, Pressable, ScrollView, ActivityIndicator, Linking, Platform, Alert } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft, ShieldAlert, Calendar, Tag, Layers, Map, Phone, CheckCircle, Archive, Clock, PlayCircle } from 'lucide-react-native';
+import { ArrowLeft, ShieldAlert, Calendar, Tag, Layers, Map, CheckCircle, Archive, Clock, PlayCircle } from 'lucide-react-native';
 import { colors, spacing, typography, shadow } from '@/constants/colors';
 import { useAppState } from '@/state/AppContext';
 import { useMapData } from '@/features/mapa-geocerca/hooks/useMapData';
@@ -79,18 +79,6 @@ export default function ActiveAlertDetailScreen() {
     }
   };
 
-  const handleContactWorker = () => {
-    const number = '5491112345678';
-    const msg = encodeURIComponent(
-      `Hola, necesito revisar el animal ${animal?.nombre || alertItem.animalId} (${
-        animal?.caravana || 'Caravana N/A'
-      }) por una alerta de tipo: ${cfg.label}.`
-    );
-    const url = `https://wa.me/${number}?text=${msg}`;
-    Linking.openURL(url).catch(() => {
-      Alert.alert('Error', 'No se pudo abrir WhatsApp en este dispositivo.');
-    });
-  };
 
   // Center coordinate for the map
   const mapCoords = useMemo(() => {
@@ -234,43 +222,51 @@ export default function ActiveAlertDetailScreen() {
           </View>
         )}
 
-        {/* Acciones Bento-Grid */}
+        {/* Acciones de Mitigación */}
         <Text style={styles.sectionTitle}>Acciones de Mitigación</Text>
-        <View style={styles.bentoGrid}>
-          {/* Fila 1 */}
-          <View style={styles.bentoRow}>
-            <Pressable
-              style={[styles.bentoCard, { backgroundColor: 'rgba(125, 73, 28, 0.1)' }]}
-              onPress={() => router.push('/map' as any)}
-            >
-              <Map size={24} color="#7D491C" />
-              <Text style={[styles.bentoCardText, { color: '#7D491C' }]}>Rastrear en Mapa</Text>
-            </Pressable>
+        <View style={styles.actionsContainer}>
+          {/* Primary Action Card: Rastrear en Mapa */}
+          <Pressable
+            style={[styles.primaryActionCard, { backgroundColor: '#7D491C' }]}
+            onPress={() => router.push('/map' as any)}
+          >
+            <Map size={20} color="#FFFFFF" style={{ marginRight: 8 }} />
+            <Text style={styles.primaryActionCardText}>Rastrear en Mapa</Text>
+          </Pressable>
 
-            <Pressable style={styles.bentoCard} onPress={handleContactWorker}>
-              <Phone size={24} color="#25D366" />
-              <Text style={[styles.bentoCardText, { color: '#25D366' }]}>Contactar Peón</Text>
-            </Pressable>
-          </View>
+          {/* Secondary Action Row */}
+          <View style={styles.secondaryActionsRow}>
+            {!alertItem.read ? (
+              <>
+                <Pressable
+                  style={[styles.secondaryActionCard, { backgroundColor: '#FFFFFF', borderColor: 'rgba(6, 35, 34, 0.1)' }]}
+                  onPress={handleMarkAsRead}
+                >
+                  <CheckCircle size={18} color="#4B5563" style={{ marginRight: 6 }} />
+                  <Text style={[styles.secondaryActionCardText, { color: '#4B5563' }]}>Marcar Leída</Text>
+                </Pressable>
 
-          {/* Fila 2 */}
-          <View style={styles.bentoRow}>
-            {!alertItem.read && (
-              <Pressable style={styles.bentoCard} onPress={handleMarkAsRead}>
-                <CheckCircle size={24} color="#000000" />
-                <Text style={styles.bentoCardText}>Marcar Leída</Text>
+                <Pressable
+                  style={[styles.secondaryActionCard, { backgroundColor: '#FFEAE8', borderColor: '#FCA5A5' }]}
+                  onPress={() =>
+                    router.push({ pathname: '/alerts/resolve/[id]', params: { id: alertItem.id } } as any)
+                  }
+                >
+                  <Archive size={18} color="#D32F2F" style={{ marginRight: 6 }} />
+                  <Text style={[styles.secondaryActionCardText, { color: '#D32F2F' }]}>Resolver</Text>
+                </Pressable>
+              </>
+            ) : (
+              <Pressable
+                style={[styles.primaryActionCard, { backgroundColor: '#FFEAE8', borderColor: '#FCA5A5', borderWidth: 1, flex: 1, marginVertical: 0 }]}
+                onPress={() =>
+                  router.push({ pathname: '/alerts/resolve/[id]', params: { id: alertItem.id } } as any)
+                }
+              >
+                <Archive size={18} color="#D32F2F" style={{ marginRight: 8 }} />
+                <Text style={[styles.primaryActionCardText, { color: '#D32F2F' }]}>Resolver Alerta</Text>
               </Pressable>
             )}
-
-            <Pressable
-              style={styles.bentoCard}
-              onPress={() =>
-                router.push({ pathname: '/alerts/resolve/[id]', params: { id: alertItem.id } } as any)
-              }
-            >
-              <Archive size={24} color="#D32F2F" />
-              <Text style={[styles.bentoCardText, { color: '#D32F2F' }]}>Resolver Alerta</Text>
-            </Pressable>
           </View>
         </View>
 
@@ -576,29 +572,40 @@ const styles = StyleSheet.create({
     color: '#000000',
     fontWeight: '700',
   },
-  bentoGrid: {
-    gap: 12,
+  actionsContainer: {
+    gap: 8,
     marginBottom: 20,
   },
-  bentoRow: {
+  primaryActionCard: {
+    height: 52,
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadow.card,
+  },
+  primaryActionCardText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  secondaryActionsRow: {
     flexDirection: 'row',
     gap: 12,
   },
-  bentoCard: {
+  secondaryActionCard: {
     flex: 1,
-    backgroundColor: '#F2F2F2',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(6, 35, 34, 0.06)',
-    padding: 16,
+    height: 48,
+    borderRadius: 12,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    borderWidth: 1,
+    ...shadow.card,
   },
-  bentoCardText: {
+  secondaryActionCardText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#000000',
   },
   timelineCard: {
     backgroundColor: '#F2F2F2',

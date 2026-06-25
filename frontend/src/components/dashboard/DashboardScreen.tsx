@@ -1,16 +1,24 @@
 import { Activity, Bell, ChevronDown, Map, MapPin, Plus, ShieldAlert, Battery, Calendar } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, shadow, spacing, typography } from '@/constants/colors';
 import { useAppState } from '@/state/AppContext';
 
 export function DashboardScreen() {
   const { animals, alerts } = useAppState();
+  const insets = useSafeAreaInsets();
   const unreadCount = alerts.filter((item) => !item.read).length;
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: insets.top + 16 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         
         {/* Establecimiento Selector */}
         <View style={styles.headerRow}>

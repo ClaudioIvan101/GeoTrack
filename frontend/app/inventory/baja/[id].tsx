@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
-import { StyleSheet, Text, View, Pressable, ScrollView, TextInput, Alert, ActivityIndicator } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Modal, StyleSheet, Text, View, Pressable, ScrollView, TextInput, Alert, ActivityIndicator } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, spacing, typography, shadow } from '@/constants/colors';
-import { ConfirmModal } from '@/components/ui';
+import { Button, ConfirmModal } from '@/components/ui';
 import { useAppState } from '@/state/AppContext';
 
 const MOTIVOS = [
@@ -21,6 +21,7 @@ export default function DarDeBajaScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { animals, deleteAnimal } = useAppState();
   const animal = useMemo(() => animals.find((item) => item.id === id), [animals, id]);
+  const [animalSnapshot, setAnimalSnapshot] = useState(animal);
 
   const [reason, setReason] = useState<MotivoId | null>(null);
   const [subReason, setSubReason] = useState<string>('');
@@ -31,10 +32,18 @@ export default function DarDeBajaScreen() {
   const [destino, setDestino] = useState('');
   const [notas, setNotas] = useState('');
   const [declarada, setDeclarada] = useState(false);
+  const [confirmVisible, setConfirmVisible] = useState(false);
   const [successVisible, setSuccessVisible] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const activeAnimal = animal ?? animalSnapshot;
 
-  if (!animal) {
+  useEffect(() => {
+    if (animal) {
+      setAnimalSnapshot(animal);
+    }
+  }, [animal]);
+
+  if (!activeAnimal) {
     return (
       <View style={styles.center}>
         <Text style={styles.missingTitle}>Animal no encontrado</Text>
@@ -48,8 +57,9 @@ export default function DarDeBajaScreen() {
   const handleConfirmBaja = async () => {
     if (!reason) return;
     setIsDeleting(true);
+    setConfirmVisible(false);
     try {
-      await deleteAnimal(animal.id, {
+      await deleteAnimal(activeAnimal.id, {
         motivo: reason,
         causaEspecifica: subReason || undefined,
         destino: destino || undefined,
@@ -58,7 +68,7 @@ export default function DarDeBajaScreen() {
       });
       setSuccessVisible(true);
     } catch (e) {
-      Alert.alert('Error', 'No se pudo procesar la baja. Intente nuevamente.');
+      Alert.alert('Error', 'No pudimos completar la baja en este momento. Podés volver a intentar.');
     } finally {
       setIsDeleting(false);
     }
@@ -71,6 +81,13 @@ export default function DarDeBajaScreen() {
   };
 
   const isFormValid = reason !== null && declarada;
+  const selectedReason = reason ? MOTIVOS.find((item) => item.id === reason) : null;
+  const reviewItems = [
+    { label: 'Animal', value: activeAnimal.nombre },
+    { label: 'Caravana', value: activeAnimal.caravana },
+    { label: 'Motivo', value: selectedReason?.label ?? 'Sin definir' },
+    { label: 'Fecha', value: fecha },
+  ];
 
   return (
     <View style={styles.container}>
@@ -88,11 +105,13 @@ export default function DarDeBajaScreen() {
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Banner Crítico de Advertencia */}
         <View style={styles.warningBanner}>
-          <MaterialCommunityIcons name="alert-circle" size={24} color="#B71C1C" style={styles.warningIcon} />
+          <View style={styles.warningIconBadge}>
+            <MaterialCommunityIcons name="alert-circle" size={22} color="#B71C1C" />
+          </View>
           <View style={styles.warningTextContainer}>
             <Text style={styles.warningTitle}>Acción Irreversible</Text>
             <Text style={styles.warningDesc}>
-              Estás a punto de remover este animal de tus registros activos. Esta acción no se puede deshacer y liberará su collar LoRa asociado.
+              Estás por quitar este animal del inventario activo. El registro quedará guardado en el historial de bajas y el collar LoRa se liberará para reasignarlo.
             </Text>
           </View>
         </View>
@@ -105,14 +124,31 @@ export default function DarDeBajaScreen() {
           <View style={styles.animalInfo}>
             <View style={styles.badgeRow}>
               <View style={styles.caravanaBadge}>
-                <Text style={styles.caravanaText}>{animal.caravana}</Text>
+              <Text style={styles.caravanaText}>{activeAnimal.caravana}</Text>
               </View>
-              <Text style={styles.haText}>{animal.raza}</Text>
+              <Text style={styles.haText}>{activeAnimal.raza}</Text>
             </View>
-            <Text style={styles.animalName}>{animal.nombre}</Text>
+            <Text style={styles.animalName}>{activeAnimal.nombre}</Text>
             <Text style={styles.animalMeta}>
-              Lote: {animal.lote || 'Sin Lote'} • Categoria: {animal.categoria}
+              Lote: {activeAnimal.lote || 'Sin Lote'} • Categoria: {activeAnimal.categoria}
             </Text>
+          </View>
+        </View>
+
+        <View style={styles.reviewCard}>
+          <View style={styles.reviewHeader}>
+            <Text style={styles.reviewTitle}>Resumen de la baja</Text>
+            <Text style={styles.reviewPill}>Revisión final</Text>
+          </View>
+          <View style={styles.reviewGrid}>
+            {reviewItems.map((item) => (
+              <View key={item.label} style={styles.reviewItem}>
+                <Text style={styles.reviewLabel}>{item.label}</Text>
+                <Text style={styles.reviewValue} numberOfLines={1}>
+                  {item.value}
+                </Text>
+              </View>
+            ))}
           </View>
         </View>
 
@@ -251,7 +287,7 @@ export default function DarDeBajaScreen() {
       {/* Botón de Confirmación Flotante */}
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom > 0 ? insets.bottom : 16 }]}>
         <Pressable
-          onPress={handleConfirmBaja}
+          onPress={() => setConfirmVisible(true)}
           disabled={!isFormValid || isDeleting}
           style={[
             styles.confirmBtn,
@@ -269,21 +305,69 @@ export default function DarDeBajaScreen() {
         </Pressable>
       </View>
 
-      {/* Modal de Éxito y Liberación del Collar */}
       <ConfirmModal
-        visible={successVisible}
-        title="¡Baja Confirmada!"
-        description={`El animal ha sido removido de los registros activos.\n\n${
-          animal.sensorLoRaId
-            ? `El collar LoRa (${animal.sensorLoRaId}) ha sido desvinculado con éxito y se encuentra liberado para ser reasignado a otro animal.`
-            : 'El collar ha sido desvinculado y liberado con éxito.'
-        }`}
-        confirmLabel="Entendido"
-        cancelLabel="Cerrar"
-        tone="default"
-        onCancel={handleSuccessClose}
-        onConfirm={handleSuccessClose}
+        visible={confirmVisible}
+        title="Confirmar baja definitiva"
+        description={`Vas a retirar a ${activeAnimal.nombre} (${activeAnimal.caravana}) del inventario activo.\n\n${selectedReason ? `Motivo seleccionado: ${selectedReason.label}.` : 'Seleccioná un motivo antes de confirmar.'}\n\nEsta acción mantendrá el registro en el historial de bajas.`}
+        confirmLabel="Sí, dar de baja"
+        cancelLabel="Volver"
+        tone="danger"
+        onCancel={() => setConfirmVisible(false)}
+        onConfirm={handleConfirmBaja}
       />
+
+      {/* Modal de Éxito y Liberación del Collar */}
+      <Modal transparent visible={successVisible} animationType="fade" onRequestClose={handleSuccessClose}>
+        <View style={styles.successOverlay}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={handleSuccessClose} />
+          <View style={styles.successCard}>
+            <View style={styles.successHero}>
+              <View style={styles.successIconWrap}>
+                <MaterialCommunityIcons name="check" size={34} color="#FFFFFF" />
+              </View>
+              <View style={styles.successHeading}>
+                <Text style={styles.successKicker}>Operación completada</Text>
+                <Text style={styles.successTitle}>Baja registrada</Text>
+                <Text style={styles.successSubtitle}>
+                  {activeAnimal.nombre} ya no figura en el inventario activo.
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.successSummary}>
+              <View style={styles.successRow}>
+                <Text style={styles.successLabel}>Animal</Text>
+                <Text style={styles.successValue}>{activeAnimal.nombre}</Text>
+              </View>
+              <View style={styles.successRow}>
+                <Text style={styles.successLabel}>Caravana</Text>
+                <Text style={styles.successValue}>{activeAnimal.caravana}</Text>
+              </View>
+              <View style={styles.successRow}>
+                <Text style={styles.successLabel}>Motivo</Text>
+                <Text style={styles.successValue}>{selectedReason?.label ?? 'No informado'}</Text>
+              </View>
+              <View style={styles.successRow}>
+                <Text style={styles.successLabel}>Estado</Text>
+                <Text style={styles.successValue}>Historial de bajas</Text>
+              </View>
+            </View>
+
+            <View style={styles.successNote}>
+              <MaterialCommunityIcons name="archive-check-outline" size={18} color="#1B5E20" />
+              <Text style={styles.successNoteText}>
+                {activeAnimal.sensorLoRaId
+                  ? `El collar LoRa ${activeAnimal.sensorLoRaId} quedó liberado para reasignación.`
+                  : 'El registro quedó guardado correctamente para auditoría interna.'}
+              </Text>
+            </View>
+
+            <View style={styles.successActions}>
+              <Button label="Volver al inventario" onPress={handleSuccessClose} fullWidth />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -359,6 +443,16 @@ const styles = StyleSheet.create({
     marginRight: 10,
     marginTop: 2,
   },
+  warningIconBadge: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: '#FFF3F1',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+    marginTop: 1,
+  },
   warningTextContainer: {
     flex: 1,
   },
@@ -377,12 +471,12 @@ const styles = StyleSheet.create({
   animalCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 14,
-    backgroundColor: '#F9FAFB',
-    borderRadius: 12,
+    padding: 16,
+    backgroundColor: '#FCFCFD',
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(6, 35, 34, 0.06)',
-    marginBottom: 20,
+    borderColor: 'rgba(6, 35, 34, 0.08)',
+    marginBottom: 14,
     ...shadow.card,
   },
   animalIconWrapper: {
@@ -428,6 +522,63 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: 'rgba(15, 15, 16, 0.5)',
     marginTop: 2,
+  },
+  reviewCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(6, 35, 34, 0.08)',
+    padding: 16,
+    marginBottom: 20,
+    ...shadow.card,
+  },
+  reviewHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  reviewTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#000000',
+  },
+  reviewPill: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#B71C1C',
+    backgroundColor: '#FFEAE8',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  reviewGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  reviewItem: {
+    width: '48%',
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(6, 35, 34, 0.06)',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  reviewLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: 'rgba(15, 15, 16, 0.45)',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+    marginBottom: 4,
+  },
+  reviewValue: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#000000',
   },
   section: {
     marginBottom: 20,
@@ -622,5 +773,105 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 14,
     fontWeight: '700',
+  },
+  successOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(8, 17, 11, 0.55)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  successCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(27, 94, 32, 0.12)',
+    ...shadow.modal,
+  },
+  successHero: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    marginBottom: 18,
+  },
+  successIconWrap: {
+    width: 60,
+    height: 60,
+    borderRadius: 18,
+    backgroundColor: '#1B5E20',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#1B5E20',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.22,
+    shadowRadius: 16,
+    elevation: 4,
+  },
+  successHeading: {
+    flex: 1,
+  },
+  successKicker: {
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+    color: '#1B5E20',
+    marginBottom: 4,
+  },
+  successTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#07130B',
+    marginBottom: 6,
+  },
+  successSubtitle: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: 'rgba(7, 19, 11, 0.62)',
+  },
+  successSummary: {
+    backgroundColor: '#F7FBF7',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(27, 94, 32, 0.08)',
+    padding: 14,
+    gap: 10,
+  },
+  successRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  successLabel: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: 'rgba(15, 15, 16, 0.45)',
+    textTransform: 'uppercase',
+    letterSpacing: 0.7,
+    flex: 1,
+  },
+  successValue: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#07130B',
+    flex: 1,
+    textAlign: 'right',
+  },
+  successNote: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    marginTop: 16,
+    paddingHorizontal: 2,
+  },
+  successNoteText: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 19,
+    color: 'rgba(7, 19, 11, 0.7)',
+  },
+  successActions: {
+    marginTop: 18,
   },
 });

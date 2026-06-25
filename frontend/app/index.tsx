@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Animated, Easing } from 'react-native';
 import { Redirect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors } from '@/constants/colors';
 import { useAppState } from '@/state/AppContext';
 
 export default function RootRedirect() {
   const { hydrating, session } = useAppState();
+  const insets = useSafeAreaInsets();
   const [minSplashDone, setMinSplashDone] = useState(false);
 
   // Animaciones
@@ -58,7 +60,7 @@ export default function RootRedirect() {
   // Muestra la pantalla de bienvenida durante la hidratación o el temporizador mínimo
   if (hydrating || !minSplashDone) {
     return (
-      <View style={styles.container}>
+      <View style={[styles.container, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}>
         <StatusBar style="light" />
         
         {/* Espaciador superior */}
@@ -104,7 +106,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 24,
-    paddingVertical: 48,
   },
   spacer: {
     flex: 1,

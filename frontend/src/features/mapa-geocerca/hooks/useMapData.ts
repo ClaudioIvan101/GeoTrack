@@ -43,6 +43,7 @@ export interface MapPotrero {
   nombre: string;
   vertices: { latitude: number; longitude: number }[];
   color: string;
+  state?: 'ok' | 'descanso' | 'alerta' | 'sobrecargado';
 }
 
 const colorForAnimal = (estado: BackendTrackingAnimal['estado']) => {
@@ -79,15 +80,34 @@ export const useMapData = () => {
         );
 
         setPotreros(
-          data.potreros.map((potrero) => ({
-            id: String(potrero.id),
-            nombre: potrero.nombre,
-            color: 'rgba(74, 124, 89, 0.2)',
-            vertices: potrero.vertices.map((vertex) => ({
-              latitude: vertex.lat,
-              longitude: vertex.lng,
-            })),
-          })),
+          data.potreros.map((potrero) => {
+            const animalsIn = data.animales.filter((a) => a.potrero === potrero.nombre);
+            
+            let color = 'rgba(169, 190, 119, 0.16)'; // Ocupado normal (verde oliva)
+            let state: MapPotrero['state'] = 'ok';
+            
+            if (animalsIn.length === 0) {
+              color = 'rgba(203, 213, 225, 0.14)'; // En descanso (azul/gris suave)
+              state = 'descanso';
+            } else if (animalsIn.some((a) => a.estado === 'alerta')) {
+              color = 'rgba(211, 47, 47, 0.18)'; // Con alerta (rojo)
+              state = 'alerta';
+            } else if (animalsIn.some((a) => a.estado === 'bateria') || animalsIn.length >= 4) {
+              color = 'rgba(245, 158, 11, 0.18)'; // Sobrecargado / advertencia (ámbar)
+              state = 'sobrecargado';
+            }
+
+            return {
+              id: String(potrero.id),
+              nombre: potrero.nombre,
+              color,
+              state,
+              vertices: potrero.vertices.map((vertex) => ({
+                latitude: vertex.lat,
+                longitude: vertex.lng,
+              })),
+            };
+          }),
         );
 
         setCriticalAlert(data.criticalAlert);

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ComponentProps } from 'react';
 import { ScrollView, StyleSheet, Text, View, Pressable, Alert, Modal, KeyboardAvoidingView, Platform } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -12,6 +12,15 @@ import { apiGet } from '@/api/client';
 import type { CategoriaAnimal } from '@/features/rodeo/types/animal.types';
 
 const CATEGORIES: CategoriaAnimal[] = ['Vaca', 'Vaquillona', 'Ternero', 'Toro', 'Novillo'];
+type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
+
+const CATEGORY_META: Record<CategoriaAnimal, { icon: IconName; color: string }> = {
+  Vaca: { icon: 'cow', color: '#2E7D32' },
+  Vaquillona: { icon: 'cow', color: '#00897B' },
+  Ternero: { icon: 'baby-face-outline', color: '#C9823A' },
+  Toro: { icon: 'shield-star-outline', color: '#7D491C' },
+  Novillo: { icon: 'tag-outline', color: '#5D4037' },
+};
 
 type ResolvedDeviceResponse = {
   dispositivo: {
@@ -169,96 +178,94 @@ export default function AnimalDetailScreen() {
             /* ──────────────────────────────────────────────────────────
                MODO EDICIÓN (Consistente con alta/new.tsx)
                ────────────────────────────────────────────────────────── */
-            <View>
-              <Text style={styles.sectionHeading}>Actualizar datos</Text>
-              <Text style={styles.sectionSubtitle}>Modifica la información y vuelve a guardar la ficha del animal.</Text>
+            <View style={styles.formShell}>
+              <Text style={styles.editTitle}>Editar animal</Text>
+              <PhotoBlock category={draftCategoria} label={draftName || draftCaravana || 'Sin foto'} />
 
-              <TextField
-                label="Nombre del animal"
-                value={draftName}
-                onChangeText={setDraftName}
-                error={errors.nombre}
-              />
-
-              <TextField
-                label="Caravana"
-                value={draftCaravana}
-                onChangeText={setDraftCaravana}
-                error={errors.caravana}
-              />
-
-              <View style={styles.fieldSpace}>
-                <Button
-                  label={draftDispositivoId ? 'Cambiar collar QR' : 'Vincular collar por QR'}
-                  variant="outline"
-                  icon="qrcode-scan"
-                  onPress={() => setScannerOpen(true)}
-                  fullWidth
+              <View style={styles.sectionCard}>
+                <SectionTitle icon="card-account-details-outline" title="Identidad" />
+                <TextField
+                  label="Nombre"
+                  value={draftName}
+                  onChangeText={setDraftName}
+                  error={errors.nombre}
                 />
-                <Button
-                  label="Usar collar demo"
-                  variant="ghost"
-                  icon="tag-outline"
-                  onPress={() => void resolveQrDevice('SIM-COLLAR-001')}
-                  fullWidth
+
+                <TextField
+                  label="Caravana"
+                  value={draftCaravana}
+                  onChangeText={setDraftCaravana}
+                  error={errors.caravana}
                 />
+
+                <View style={styles.categoryWrap}>
+                  <Text style={styles.categoryLabel}>Categoría</Text>
+                  <View style={styles.categoryRow}>
+                    {CATEGORIES.map((category) => {
+                      const selected = draftCategoria === category;
+                      const meta = CATEGORY_META[category];
+                      return (
+                        <Pressable
+                          key={category}
+                          style={[styles.categoryButton, selected && { backgroundColor: meta.color, borderColor: meta.color }]}
+                          onPress={() => setDraftCategoria(category)}
+                        >
+                          <MaterialCommunityIcons name={meta.icon} size={17} color={selected ? '#FFFFFF' : meta.color} />
+                          <Text style={[styles.categoryButtonText, selected && styles.categoryButtonTextSelected]}>
+                            {category}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <TextField label="Raza" value={draftRaza} onChangeText={setDraftRaza} />
+                <TextField label="Potrero" value={draftLote} onChangeText={setDraftLote} />
+                <TextField
+                  label="Peso (kg)"
+                  value={draftWeight}
+                  onChangeText={setDraftWeight}
+                  keyboardType="numeric"
+                  error={errors.pesoKg}
+                />
+              </View>
+
+              <View style={styles.sectionCard}>
+                <SectionTitle icon="qrcode-scan" title="Collar" />
+                <View style={styles.collarActions}>
+                  <Button
+                    label={draftDispositivoId ? 'Cambiar QR' : 'Vincular QR'}
+                    variant="outline"
+                    icon="qrcode-scan"
+                    onPress={() => setScannerOpen(true)}
+                    style={styles.collarButton}
+                  />
+                  <Button
+                    label="Demo"
+                    variant="ghost"
+                    icon="tag-outline"
+                    onPress={() => void resolveQrDevice('SIM-COLLAR-001')}
+                    style={styles.collarButton}
+                  />
+                </View>
                 {draftDispositivoId ? (
                   <View style={styles.deviceResolved}>
                     <MaterialCommunityIcons name="check-circle" size={18} color={colors.success} />
-                    <Text style={styles.deviceResolvedText}>Collar vinculado: {draftSensorLoRaId}</Text>
+                    <Text style={styles.deviceResolvedText}>{draftSensorLoRaId}</Text>
                   </View>
                 ) : (
-                  <Text style={styles.qrHint}>Opcional para ficha, requerido para telemetría activa.</Text>
+                  <View style={styles.deviceEmpty}>
+                    <MaterialCommunityIcons name="access-point-off" size={18} color={colors.textMuted} />
+                    <Text style={styles.deviceEmptyText}>Sin collar</Text>
+                  </View>
                 )}
               </View>
 
-              {/* Categoría Selector (Botones alineados) */}
-              <View style={styles.categoryWrap}>
-                <Text style={styles.categoryLabel}>Categoría</Text>
-                <View style={styles.categoryRow}>
-                  {CATEGORIES.map((category) => {
-                    const selected = draftCategoria === category;
-                    return (
-                      <Pressable
-                        key={category}
-                        style={[
-                          styles.categoryButton,
-                          selected && styles.categoryButtonSelected
-                        ]}
-                        onPress={() => setDraftCategoria(category)}
-                      >
-                        <Text style={[styles.categoryButtonText, selected && styles.categoryButtonTextSelected]}>
-                          {category}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
-
-              <TextField
-                label="Raza"
-                value={draftRaza}
-                onChangeText={setDraftRaza}
-              />
-
-              <TextField
-                label="Lote / Potrero"
-                value={draftLote}
-                onChangeText={setDraftLote}
-              />
-
-              <TextField
-                label="Peso (kg) (Opcional)"
-                value={draftWeight}
-                onChangeText={setDraftWeight}
-                keyboardType="numeric"
-                error={errors.pesoKg}
-              />
-
               <View style={styles.actionsEdit}>
                 <Button
-                  label={saving ? 'Guardando...' : 'Guardar Cambios'}
+                  label={saving ? 'Guardando...' : 'Guardar'}
+                  icon="check"
                   onPress={handleSave}
                   fullWidth
                   style={{ backgroundColor: '#7D491C' }}
@@ -272,12 +279,10 @@ export default function AnimalDetailScreen() {
             /* ──────────────────────────────────────────────────────────
                MODO VISTA (Ficha Animal Stitch Premium)
                ────────────────────────────────────────────────────────── */
-            <View>
+            <View style={styles.formShell}>
               {/* Header Ficha Premium */}
               <View style={styles.fichaHeader}>
-                <View style={styles.avatarCircle}>
-                  <Text style={styles.avatarLetter}>{animal.categoria[0]}</Text>
-                </View>
+                <PhotoBlock category={animal.categoria} label={animal.nombre || animal.caravana} compact />
                 <View style={styles.fichaMainInfo}>
                   <View style={styles.titleRow}>
                     <Text style={styles.animalTitle}>{animal.nombre}</Text>
@@ -421,6 +426,42 @@ export default function AnimalDetailScreen() {
   );
 }
 
+function PhotoBlock({
+  category,
+  label,
+  compact,
+}: {
+  category: CategoriaAnimal;
+  label: string;
+  compact?: boolean;
+}) {
+  const meta = CATEGORY_META[category];
+
+  return (
+    <View style={[styles.photoCard, compact && styles.photoCardCompact]}>
+      <View style={[styles.photoFrame, compact && styles.photoFrameCompact, { borderColor: `${meta.color}33` }]}>
+        <MaterialCommunityIcons name="image-plus" size={compact ? 22 : 26} color={meta.color} />
+        {!compact ? <Text style={styles.photoText}>{label}</Text> : null}
+      </View>
+      <View style={[styles.photoBadge, compact && styles.photoBadgeCompact]}>
+        <MaterialCommunityIcons name="camera-plus-outline" size={compact ? 14 : 16} color="#FFFFFF" />
+        {!compact ? <Text style={styles.photoBadgeText}>Foto</Text> : null}
+      </View>
+    </View>
+  );
+}
+
+function SectionTitle({ icon, title }: { icon: IconName; title: string }) {
+  return (
+    <View style={styles.sectionTitleRow}>
+      <View style={styles.sectionIcon}>
+        <MaterialCommunityIcons name={icon} size={17} color={colors.primary} />
+      </View>
+      <Text style={styles.sectionTitle}>{title}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -451,6 +492,17 @@ const styles = StyleSheet.create({
   content: {
     padding: 16,
     paddingBottom: 60,
+    alignItems: 'center',
+  },
+  formShell: {
+    width: '100%',
+    maxWidth: 540,
+  },
+  editTitle: {
+    ...typography.titleL,
+    color: '#000000',
+    marginBottom: 4,
+    textAlign: 'center',
   },
   sectionHeading: {
     fontSize: 13,
@@ -470,6 +522,34 @@ const styles = StyleSheet.create({
     marginVertical: 12,
     gap: 8,
   },
+  sectionCard: {
+    backgroundColor: '#FFFFFF',
+    borderColor: 'rgba(6, 35, 34, 0.08)',
+    borderRadius: 20,
+    borderWidth: 1,
+    marginBottom: 14,
+    padding: 16,
+    ...shadow.card,
+  },
+  sectionTitleRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 14,
+  },
+  sectionIcon: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(125, 73, 28, 0.1)',
+    borderRadius: 10,
+    height: 32,
+    justifyContent: 'center',
+    width: 32,
+  },
+  sectionTitle: {
+    color: '#000000',
+    fontSize: 15,
+    fontWeight: '900',
+  },
   deviceResolved: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -477,12 +557,29 @@ const styles = StyleSheet.create({
     backgroundColor: '#EAF6EC',
     borderRadius: 12,
     padding: 10,
-    marginTop: 4,
+    marginTop: 8,
   },
   deviceResolvedText: {
     fontSize: 12,
     fontWeight: '700',
     color: '#2E7D32',
+    flex: 1,
+  },
+  deviceEmpty: {
+    alignItems: 'center',
+    backgroundColor: '#F7F4F0',
+    borderColor: 'rgba(6, 35, 34, 0.08)',
+    borderRadius: 12,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 8,
+    padding: 10,
+  },
+  deviceEmptyText: {
+    color: 'rgba(15, 15, 16, 0.55)',
+    fontSize: 12,
+    fontWeight: '800',
   },
   qrHint: {
     fontSize: 11,
@@ -507,6 +604,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   categoryButton: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 6,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 12,
@@ -531,6 +631,13 @@ const styles = StyleSheet.create({
     gap: 12,
     alignItems: 'center',
   },
+  collarActions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  collarButton: {
+    flex: 1,
+  },
   cancelLink: {
     paddingVertical: 12,
   },
@@ -540,6 +647,64 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   /* Estilos Ficha */
+  photoCard: {
+    alignItems: 'center',
+    marginBottom: 18,
+  },
+  photoCardCompact: {
+    marginBottom: 0,
+    marginRight: 16,
+  },
+  photoFrame: {
+    alignItems: 'center',
+    backgroundColor: '#F7F4F0',
+    borderRadius: 24,
+    borderWidth: 1.5,
+    height: 150,
+    justifyContent: 'center',
+    width: 150,
+    ...shadow.card,
+  },
+  photoFrameCompact: {
+    borderRadius: 18,
+    height: 68,
+    width: 68,
+  },
+  photoText: {
+    color: '#000000',
+    fontSize: 12,
+    fontWeight: '800',
+    marginTop: 6,
+    maxWidth: 112,
+    textAlign: 'center',
+  },
+  photoBadge: {
+    alignItems: 'center',
+    backgroundColor: '#7D491C',
+    borderColor: '#FFFFFF',
+    borderRadius: 999,
+    borderWidth: 3,
+    bottom: 0,
+    flexDirection: 'row',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    position: 'absolute',
+    right: '30%',
+  },
+  photoBadgeCompact: {
+    bottom: -4,
+    height: 28,
+    justifyContent: 'center',
+    paddingHorizontal: 0,
+    right: -6,
+    width: 28,
+  },
+  photoBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+  },
   fichaHeader: {
     flexDirection: 'row',
     alignItems: 'center',
