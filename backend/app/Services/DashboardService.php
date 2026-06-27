@@ -15,7 +15,7 @@ class DashboardService
         $estancia = Estancia::query()->orderBy('id')->first();
 
         return [
-            'nombreEstancia' => $estancia?->nombre ?? 'Y-Alerta Demo',
+            'nombreEstancia' => $estancia?->nombre ?? 'GeoTrack Demo',
             'cabezasEnPredio' => Animal::query()->where('estado', 'activo')->count(),
             'alertasActivas' => Alerta::query()->whereIn('estado', ['abierta', 'reconocida'])->count(),
             'lotes' => Potrero::query()->where('activo', true)->count(),

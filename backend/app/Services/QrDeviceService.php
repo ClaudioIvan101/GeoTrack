@@ -22,7 +22,7 @@ class QrDeviceService
         $dispositivo = $this->ensureToken($dispositivo);
 
         return [
-            'type' => 'y-alerta-device',
+            'type' => 'geotrack-device',
             'version' => 1,
             'device_code' => $dispositivo->codigo,
             'qr_token' => $dispositivo->qr_token,

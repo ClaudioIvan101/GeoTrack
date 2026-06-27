@@ -11,7 +11,7 @@ use App\Http\Controllers\Api\TrackingController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
-    Route::get('/health', fn () => ['ok' => true, 'servicio' => 'y-alerta-api']);
+    Route::get('/health', fn () => ['ok' => true, 'servicio' => 'geotrack-api']);
     Route::get('/dashboard', DashboardController::class);
 
     Route::apiResource('animales', AnimalController::class);
