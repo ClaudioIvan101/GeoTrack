@@ -1,3 +1,4 @@
+// app/(auth)/login.tsx
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -16,15 +17,21 @@ import {
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, spacing, typography, shadow } from '@/constants/colors';
 import { Button } from '@/components/ui';
 import { useAppState } from '@/state/AppContext';
+import { supabase } from '@/lib/supabase';
+
+// ─── Tipos ────────────────────────────────────────────────────────────────────
 
 type ViewType = 'login' | 'forgot' | 'redirecting' | 'done';
 
-const { height: screenHeight } = Dimensions.get('window');
+interface UserProfile {
+  rol: string;
+  activo: boolean;
+}
 
-// Propiedades para los campos de texto minimalistas estilo Fintech
+// ─── CustomInput ──────────────────────────────────────────────────────────────
+
 interface CustomInputProps {
   label: string;
   placeholder: string;
@@ -37,7 +44,6 @@ interface CustomInputProps {
   error?: string;
 }
 
-// Componente local para los inputs minimalistas premium
 function CustomInput({
   label,
   placeholder,
@@ -99,6 +105,17 @@ function CustomInput({
   );
 }
 
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+/** Devuelve la ruta destino según el rol, o null si el rol no está autorizado. */
+function routeForRole(role: string): '/(admin)' | '/(tabs)' | null {
+  if (role === 'admin' || role === 'dueno') return '/(admin)';
+  if (role === 'operador' || role === 'visor') return '/(tabs)';
+  return null;
+}
+
+// ─── Screen ───────────────────────────────────────────────────────────────────
+
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
   const { login, hydrating } = useAppState();
@@ -109,23 +126,111 @@ export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loginErrors, setLoginErrors] = useState({ email: false, password: false });
+  const [loading, setLoading] = useState(false);
+  const [serverError, setServerError] = useState('');
 
   // Formulario de recuperación
   const [forgotEmail, setForgotEmail] = useState('');
   const [forgotEmailError, setForgotEmailError] = useState(false);
 
+  // ── Lógica de autenticación ──────────────────────────────────────────────
+
   async function handleLogin() {
-    const errs = { email: !email.trim(), password: !password.trim() };
+    // 1. Validación local
+    const trimmedEmail = email.trim();
+    const errs = { email: !trimmedEmail, password: !password.trim() };
     setLoginErrors(errs);
     if (errs.email || errs.password) return;
 
+    setServerError('');
+    setLoading(true);
+
     try {
-      await login({ email, password, rememberMe });
-      router.replace('/select-establishment');
-    } catch (e) {
-      router.replace('/select-establishment');
+      // 2. Autenticación con Supabase Auth
+      const { data: authData, error: authError } =
+        await supabase.auth.signInWithPassword({
+          email: trimmedEmail,
+          password,
+        });
+
+      if (authError || !authData.user || !authData.session) {
+        // Error de credenciales o de red
+        setServerError(
+          authError?.message === 'Invalid login credentials'
+            ? 'El correo electrónico o la contraseña son incorrectos.'
+            : authError?.message ?? 'Error de autenticación. Intente nuevamente.'
+        );
+        return; // finally hará setLoading(false)
+      }
+
+      // 3. Obtener perfil de la tabla pública
+      //    Usamos el UUID del usuario autenticado como FK más confiable.
+      //    Si tu columna `id` es bigint autoincremental (no UUID), cambiá
+      //    .eq('id', authData.user.id) por .eq('email', trimmedEmail)
+      const { data: profile, error: profileError } = await supabase
+        .from('usuarios')
+        .select('rol, activo')
+        .eq('email', trimmedEmail)   // ← cambiá a .eq('id', authData.user.id) si id es UUID
+        .single<UserProfile>();
+
+      if (profileError || !profile) {
+        // La sesión quedó activa en Supabase pero no podemos autorizar al usuario:
+        // la cerramos para no dejar un estado inconsistente.
+        await supabase.auth.signOut();
+        setServerError(
+          'No se pudo cargar el perfil del usuario. Contacte al administrador.'
+        );
+        return;
+      }
+
+      // 4. Verificar estado activo (boolean nativo de Postgres)
+      if (!profile.activo) {
+        await supabase.auth.signOut();
+        setServerError('Usuario inactivo. Contacte al administrador.');
+        return;
+      }
+
+      // 5. Verificar rol autorizado
+      const targetRoute = routeForRole(profile.rol);
+      if (!targetRoute) {
+        await supabase.auth.signOut();
+        setServerError(`Rol no autorizado: "${profile.rol}".`);
+        return;
+      }
+
+      // 6. Persistir sesión en el contexto de la app
+      await login({
+        id: authData.user.id,
+        email: authData.user.email ?? '',
+        fullName:
+          authData.user.user_metadata?.full_name ??
+          trimmedEmail.split('@')[0] ??
+          'Usuario',
+        role: profile.rol,
+        token: authData.session.access_token,
+        rememberMe,
+      });
+
+      // 7. Navegar — usamos requestAnimationFrame para asegurar que el estado
+      //    de React (y Expo Router) ya está sincronizado antes del replace.
+      requestAnimationFrame(() => {
+        router.replace(targetRoute);
+      });
+
+    } catch (err) {
+      // Errores inesperados (red caída, JSON inválido, etc.)
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Error de conexión. Verificá tu conexión a internet.';
+      setServerError(msg);
+    } finally {
+      // Siempre libera el botón, sin importar el path de ejecución
+      setLoading(false);
     }
   }
+
+  // ── Lógica de recuperación de clave ─────────────────────────────────────
 
   function handleForgotSubmit() {
     if (!forgotEmail.trim()) {
@@ -133,9 +238,10 @@ export default function LoginScreen() {
       return;
     }
     setView('redirecting');
+
     const whatsappNumber = '5491112345678';
     const message = encodeURIComponent(
-      `Hola, olvidé mi clave de Y-Alerta. Mi correo es: ${forgotEmail}`
+      `Hola, olvidé mi clave de GeoTrack. Mi correo es: ${forgotEmail}`
     );
     const url = `https://wa.me/${whatsappNumber}?text=${message}`;
 
@@ -151,6 +257,8 @@ export default function LoginScreen() {
     setView('login');
   }
 
+  // ── Renders condicionales ────────────────────────────────────────────────
+
   if (hydrating) {
     return (
       <View style={styles.loading}>
@@ -159,7 +267,6 @@ export default function LoginScreen() {
     );
   }
 
-  // ── Redirigiendo a WhatsApp ──
   if (view === 'redirecting') {
     return (
       <View style={styles.centeredContainer}>
@@ -175,7 +282,6 @@ export default function LoginScreen() {
     );
   }
 
-  // ── WhatsApp abierto ──
   if (view === 'done') {
     return (
       <View style={styles.centeredContainer}>
@@ -187,14 +293,12 @@ export default function LoginScreen() {
           Se abrió WhatsApp para solicitar una nueva clave.{'\n'}
           Nuestro equipo lo asistirá a la brevedad.
         </Text>
-        <Button
-          label="Volver al inicio"
-          onPress={resetForgot}
-          fullWidth
-        />
+        <Button label="Volver al inicio" onPress={resetForgot} fullWidth />
       </View>
     );
   }
+
+  // ── Vista principal ──────────────────────────────────────────────────────
 
   return (
     <KeyboardAvoidingView
@@ -205,27 +309,30 @@ export default function LoginScreen() {
         style={styles.screen}
         contentContainerStyle={[
           styles.scrollContainer,
-          { paddingBottom: insets.bottom + 32 }
+          { paddingBottom: insets.bottom + 32 },
         ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Foto de vaca Hereford cinemática de fondo superior (33% del alto) */}
         <Image
           source={require('../../assets/cow_login.jpg')}
           style={styles.topImage}
         />
 
-        {/* Contenedor del Formulario (Efecto Bottom Sheet superpuesto) */}
         <View style={styles.bottomSheetContainer}>
-          {/* Logo tipográfico corporativo YALERTA */}
+          {/* Logo */}
           <View style={styles.logoWrapper}>
             <View style={styles.logoRow}>
               <View style={styles.logoYContainer}>
-                <Text style={styles.logoY}>Y</Text>
-                <MaterialCommunityIcons name="leaf" size={14} color="#2E7D32" style={styles.logoLeaf} />
+                <Text style={styles.logoY}>Geo</Text>
+                <MaterialCommunityIcons
+                  name="leaf"
+                  size={14}
+                  color="#2E7D32"
+                  style={styles.logoLeaf}
+                />
               </View>
-              <Text style={styles.logoText}>ALERTA</Text>
+              <Text style={styles.logoText}>Track</Text>
             </View>
             <View style={styles.logoSubtitleRow}>
               <View style={styles.logoLine} />
@@ -235,14 +342,13 @@ export default function LoginScreen() {
           </View>
 
           {view === 'forgot' ? (
-            // Vista Olvidó su clave
+            /* ── Vista: Olvidó su clave ── */
             <View>
               <Pressable onPress={resetForgot} style={styles.backButton}>
                 <MaterialCommunityIcons name="chevron-left" size={24} color="#7D491C" />
                 <Text style={styles.backButtonText}>Volver al login</Text>
               </Pressable>
 
-              {/* Fila de Bienvenida con Ilustración Circular */}
               <View style={styles.welcomeRow}>
                 <View style={styles.welcomeLeft}>
                   <Text style={styles.welcomeTitle}>¿Olvidó su clave?</Text>
@@ -272,7 +378,6 @@ export default function LoginScreen() {
                   autoCapitalize="none"
                   iconName="email-outline"
                 />
-
                 <Button
                   label="Continuar por WhatsApp"
                   onPress={handleForgotSubmit}
@@ -284,9 +389,8 @@ export default function LoginScreen() {
               </View>
             </View>
           ) : (
-            // Vista Login Principal
+            /* ── Vista: Login principal ── */
             <View>
-              {/* Fila de Bienvenida con Ilustración Circular */}
               <View style={styles.welcomeRow}>
                 <View style={styles.welcomeLeft}>
                   <Text style={styles.welcomeTitle}>Bienvenido</Text>
@@ -302,7 +406,6 @@ export default function LoginScreen() {
                 </View>
               </View>
 
-              {/* Inputs minimalistas premium */}
               <View style={styles.form}>
                 <CustomInput
                   label="Correo electrónico"
@@ -317,7 +420,6 @@ export default function LoginScreen() {
                   autoCapitalize="none"
                   iconName="email-outline"
                 />
-
                 <CustomInput
                   label="Contraseña"
                   placeholder="••••••••"
@@ -333,7 +435,6 @@ export default function LoginScreen() {
                 />
               </View>
 
-              {/* Recordarme y olvido de contraseña */}
               <View style={styles.optionsRow}>
                 <Pressable
                   onPress={() => setRememberMe(!rememberMe)}
@@ -352,14 +453,23 @@ export default function LoginScreen() {
                 </Pressable>
               </View>
 
-              {/* Botón principal de acceso */}
               <Button
-                label="Ingresar"
-                onPress={handleLogin}
+                label={loading ? 'Ingresando…' : 'Ingresar'}
+                onPress={() => {
+                  if (!loading) handleLogin();
+                }}
                 fullWidth
+                disabled={loading}
               />
 
-              <Pressable onPress={() => router.push('/(auth)/register')} style={styles.registerLink}>
+              {!!serverError && (
+                <Text style={styles.serverErrorText}>{serverError}</Text>
+              )}
+
+              <Pressable
+                onPress={() => router.push('/(auth)/register')}
+                style={styles.registerLink}
+              >
                 <Text style={styles.registerText}>Crear cuenta nueva</Text>
               </Pressable>
             </View>
@@ -369,6 +479,10 @@ export default function LoginScreen() {
     </KeyboardAvoidingView>
   );
 }
+
+// ─── Styles (idénticos al original, se agrega serverErrorText) ───────────────
+
+const { height: screenHeight } = Dimensions.get('window');
 
 const styles = StyleSheet.create({
   rootContainer: {
@@ -383,7 +497,7 @@ const styles = StyleSheet.create({
   },
   screen: {
     flex: 1,
-    backgroundColor: '#F3F4F6', // Fondo gris claro sutil detrás de la imagen
+    backgroundColor: '#F3F4F6',
   },
   scrollContainer: {
     flexGrow: 1,
@@ -399,7 +513,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 48,
     borderTopRightRadius: 48,
-    marginTop: -40, // Superposición sobre la fotografía superior
+    marginTop: -40,
     paddingHorizontal: 24,
     paddingTop: 28,
     paddingBottom: 40,
@@ -542,6 +656,14 @@ const styles = StyleSheet.create({
     color: '#D32F2F',
     fontWeight: '500',
     marginTop: 6,
+  },
+  // ← nuevo: reemplaza el inline style del error de servidor
+  serverErrorText: {
+    color: '#D32F2F',
+    marginTop: 12,
+    textAlign: 'center',
+    fontSize: 13,
+    fontWeight: '500',
   },
   centeredContainer: {
     flex: 1,

@@ -1,4 +1,4 @@
-# Y-Alerta Customization Rules
+# GeoTrack Customization Rules
 
 ## Design & Theme Guidelines
-* **Primary Color**: The real primary color for Y-Alerta is `#7D491C` (Brown). The green color in the design/prototype screens is only a placeholder or prototype version. Always use `#7D491C` as the primary color in code, styles, design tokens, and components.
+* **Primary Color**: El color primario real de GeoTrack es `#7D491C` (marrón). El color verde en las pantallas de diseño/prototipo es solo un placeholder o versión de prototipo. Usa siempre `#7D491C` como color primario en código, estilos, tokens de diseño y componentes.

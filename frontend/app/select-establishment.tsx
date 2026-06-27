@@ -54,7 +54,7 @@ export default function SelectEstablishmentScreen() {
   const handleConfirm = async () => {
     const selected = ESTABLECIMIENTOS.find((e) => e.id === selectedId);
     if (selected) {
-      await setJsonStorage('yalerta/selectedEstablishment', selected);
+      await setJsonStorage('geotrack/selectedEstablishment', selected);
     }
     router.replace('/(tabs)');
   };
@@ -68,7 +68,7 @@ export default function SelectEstablishmentScreen() {
         <View style={styles.avatarCircle}>
           <MaterialCommunityIcons name="account" size={20} color="#7D491C" />
         </View>
-        <Text style={styles.headerTitle}>Y-Alerta</Text>
+        <Text style={styles.headerTitle}>GeoTrack</Text>
         <View style={styles.headerIconWrapper}>
           <MaterialCommunityIcons name="map-marker-radius" size={24} color="#7D491C" />
         </View>

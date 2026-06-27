@@ -22,13 +22,13 @@ export type Baja = {
 };
 
 const STORAGE_KEYS = {
-  session: 'yalerta/session',
-  animals: 'yalerta/animals',
-  alerts: 'yalerta/alerts',
-  perimeters: 'yalerta/perimeters',
-  bajas: 'yalerta/bajas',
-  resolvedAlerts: 'yalerta/resolved_alerts',
-  deletedAnimals: 'yalerta/deleted_animals',
+  session: 'geotrack/session',
+  animals: 'geotrack/animals',
+  alerts: 'geotrack/alerts',
+  perimeters: 'geotrack/perimeters',
+  bajas: 'geotrack/bajas',
+  resolvedAlerts: 'geotrack/resolved_alerts',
+  deletedAnimals: 'geotrack/deleted_animals',
 } as const;
 
 type BackendAlert = {
@@ -50,7 +50,7 @@ type AppContextValue = {
   perimeters: PerimeterDraft[];
   bajas: Baja[];
   resolvedAlerts: ResolvedAlert[];
-  login: (payload: LoginPayload) => Promise<void>;
+  login: (session: AuthSession) => Promise<void>;
   register: (payload: RegisterPayload) => Promise<void>;
   logout: () => Promise<void>;
   addAnimal: (animal: Animal) => Promise<void>;
@@ -192,14 +192,13 @@ export function AppProvider({ children }: PropsWithChildren) {
     });
   }, [animals.length]);
 
-  const login = useCallback(async (payload: LoginPayload) => {
+  const login = useCallback(async (sessionData: AuthSession) => {
     const nextSession: AuthSession = {
-      email: payload.email.trim().toLowerCase(),
-      fullName: payload.email.split('@')[0] || 'Usuario',
-      rememberMe: payload.rememberMe,
+      ...sessionData,
+      email: sessionData.email.trim().toLowerCase(),
     };
     setSession(nextSession);
-    if (payload.rememberMe) {
+    if (nextSession.rememberMe) {
       await setJsonStorage(STORAGE_KEYS.session, nextSession);
     } else {
       await removeStorage(STORAGE_KEYS.session);

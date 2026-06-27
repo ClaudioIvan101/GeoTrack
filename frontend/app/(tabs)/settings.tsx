@@ -21,7 +21,7 @@ export default function SettingsScreen() {
   function handleSupport() {
     setSupportView('redirecting');
     const number = '5491112345678';
-    const msg = encodeURIComponent('Hola, necesito soporte técnico con Y-Alerta.');
+    const msg = encodeURIComponent('Hola, necesito soporte técnico con GeoTrack.');
     const url = `https://wa.me/${number}?text=${msg}`;
 
     setTimeout(() => {

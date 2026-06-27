@@ -84,7 +84,7 @@ export default function ExportDataScreen() {
           </View>
           <Text style={styles.successTitle}>Reporte Exportado</Text>
           <Text style={styles.successSubtitle}>
-            El archivo <Text style={{ fontWeight: '800' }}>yalerta_reporte_30d.{format}</Text> fue generado y guardado en tu carpeta de descargas locales.
+            El archivo <Text style={{ fontWeight: '800' }}>geotrack_reporte_30d.{format}</Text> fue generado y guardado en tu carpeta de descargas locales.
           </Text>
         </View>
         <Button

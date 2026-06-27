@@ -284,7 +284,7 @@ export default function ActiveAlertDetailScreen() {
                 {alertItem.timestamp} - Sistema Automático
               </Text>
               <Text style={styles.timelineDesc}>
-                El collar detectó una anomalía y disparó el evento al servidor central de Y-Alerta.
+                El collar detectó una anomalía y disparó el evento al servidor central de GeoTrack.
               </Text>
             </View>
           </View>

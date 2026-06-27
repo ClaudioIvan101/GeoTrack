@@ -480,7 +480,7 @@ export default function MapScreen() {
         <View style={styles.headerOverlay}>
           <View style={styles.headerContent}>
             <View style={styles.headerTextContainer}>
-              <Text style={styles.headerTitle}>Y-Alerta Campo</Text>
+              <Text style={styles.headerTitle}>GeoTrack Campo</Text>
               <Text style={styles.headerSubtitle}>
                 {potreros.length} {potreros.length === 1 ? 'Lote' : 'Lotes'} • {filteredAnimales.length} {filteredAnimales.length === 1 ? 'Cabeza activa' : 'Cabezas activas'}
               </Text>

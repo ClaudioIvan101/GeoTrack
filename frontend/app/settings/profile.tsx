@@ -13,7 +13,7 @@ export default function ProfileScreen() {
 
   // Initialize fields with current session values or defaults
   const [fullName, setFullName] = useState(session?.fullName || 'Gregorio Videla');
-  const [email, setEmail] = useState(session?.email || 'gregorio.videla@yalerta.com');
+  const [email, setEmail] = useState(session?.email || 'gregorio.videla@geotrack.com');
   const [phone, setPhone] = useState(session?.phone || '+54 9 11 9876-5432');
   const [farm, setFarm] = useState(session?.farm || 'La Margarita');
   const [location, setLocation] = useState(session?.defaultLocation || 'Buenos Aires, Argentina');
@@ -155,7 +155,7 @@ export default function ProfileScreen() {
                 error={errors.email}
                 keyboardType="email-address"
                 autoCapitalize="none"
-                placeholder="Ej. carlos.mendoza@yalerta.com"
+                placeholder="Ej. carlos.mendoza@geotrack.com"
               />
             </View>
           </View>

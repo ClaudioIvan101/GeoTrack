@@ -1,4 +1,4 @@
-/** Tokens de diseño de Y-Alerta alineados a la estética del prototipo */
+/** Tokens de diseño de GeoTrack alineados a la estética del prototipo */
 export const colors = {
   background: '#FFFFFF',
   surface: '#FFFFFF',

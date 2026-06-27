@@ -1,30 +1,31 @@
 {
   "expo": {
-    "name": "Y-Alerta",
-    "slug": "y-alerta",
+    "name": "GeoTrack",
+    "slug": "geotrack",
     "version": "1.0.0",
     "orientation": "portrait",
-    "scheme": "yalerta",
+    "scheme": "geotrack",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.yalerta.app"
+      "bundleIdentifier": "com.geotrack.app"
     },
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#2A2D2E"
       },
-      "package": "com.yalerta.app"
+      "package": "com.geotrack.app"
     },
     "plugins": [
       "expo-router",
       [
         "expo-camera",
         {
-          "cameraPermission": "Y-Alerta necesita la cámara para escanear caravanas LoRa."
+          "cameraPermission": "GeoTrack necesita la cámara para escanear caravanas LoRa."
         }
-      ]
+      ],
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true

@@ -15,7 +15,7 @@ export default function AboutScreen() {
   const handleSupport = () => {
     // Redirigir a WhatsApp de Soporte
     const number = '5491112345678';
-    const msg = encodeURIComponent('Hola, necesito asistencia con Y-Alerta.');
+    const msg = encodeURIComponent('Hola, necesito asistencia con GeoTrack.');
     const url = `https://wa.me/${number}?text=${msg}`;
     require('react-native').Linking.openURL(url).catch(() => {});
   };
@@ -46,7 +46,7 @@ export default function AboutScreen() {
         <View style={styles.logoIconCircle}>
           <MaterialCommunityIcons name="security" size={54} color="#7D491C" />
         </View>
-        <Text style={styles.logoTitle}>Y-Alerta</Text>
+        <Text style={styles.logoTitle}>GeoTrack</Text>
         <Text style={styles.logoSubtitle}>Monitoreo Ganadero Inteligente</Text>
         <Text style={styles.versionText}>Versión 1.0.0 (Build 245)</Text>
       </View>
@@ -117,7 +117,7 @@ export default function AboutScreen() {
 
       {/* Pie de página */}
       <View style={styles.footer}>
-        <Text style={styles.footerText}>HECHO CON ❤️ PARA Y-ALERTA</Text>
+        <Text style={styles.footerText}>HECHO CON ❤️ PARA GEOTRACK</Text>
       </View>
 
       {/* --- MODAL CONTENEDOR DE DOCUMENTOS --- */}
@@ -147,17 +147,17 @@ export default function AboutScreen() {
             <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false}>
               {activeModal === 'terms' && (
                 <View style={styles.docContainer}>
-                  <Text style={styles.docH1}>Términos y Condiciones de Uso de Y-Alerta</Text>
+                  <Text style={styles.docH1}>Términos y Condiciones de Uso de GeoTrack</Text>
                   <Text style={styles.docDate}>Última actualización: 23 de Junio de 2026</Text>
 
                   <Text style={styles.docSectionTitle}>1. Aceptación del Servicio</Text>
                   <Text style={styles.docText}>
-                    Al descargar, instalar o utilizar la aplicación Y-Alerta, el usuario acepta estar obligado legalmente por estos términos y condiciones. Si no está de acuerdo, le solicitamos abstenerse del uso del software.
+                    Al descargar, instalar o utilizar la aplicación GeoTrack, el usuario acepta estar obligado legalmente por estos términos y condiciones. Si no está de acuerdo, le solicitamos abstenerse del uso del software.
                   </Text>
 
                   <Text style={styles.docSectionTitle}>2. Propósito y Limitaciones del Sistema</Text>
                   <Text style={styles.docText}>
-                    Y-Alerta es una herramienta digital de monitoreo del comportamiento y ubicación geográfica de ganado vacuno en base a collares y sensores vinculados a redes LoRaWAN. El usuario comprende y acepta que:
+                    GeoTrack es una herramienta digital de monitoreo del comportamiento y ubicación geográfica de ganado vacuno en base a collares y sensores vinculados a redes LoRaWAN. El usuario comprende y acepta que:
                   </Text>
                   <Text style={styles.docBullet}>
                     • La precisión de la geolocalización depende de la topografía del campo, la cobertura de los Gateways instalados en el establecimiento y factores meteorológicos.
@@ -168,7 +168,7 @@ export default function AboutScreen() {
 
                   <Text style={styles.docSectionTitle}>3. Exclusión de Responsabilidad por Pérdidas</Text>
                   <Text style={styles.docText}>
-                    Y-Alerta actúa únicamente como una herramienta de apoyo tecnológico. Bajo ninguna circunstancia Y-Alerta, sus desarrolladores o comercializadores serán responsables de la pérdida física de ganado por abigeato (robo), escape del perímetro, muerte por enfermedad o accidentes geográficos dentro del establecimiento rural. El cuidado físico final y resguardo de la hacienda recae íntegramente sobre el productor.
+                    GeoTrack actúa únicamente como una herramienta de apoyo tecnológico. Bajo ninguna circunstancia GeoTrack, sus desarrolladores o comercializadores serán responsables de la pérdida física de ganado por abigeato (robo), escape del perímetro, muerte por enfermedad o accidentes geográficos dentro del establecimiento rural. El cuidado físico final y resguardo de la hacienda recae íntegramente sobre el productor.
                   </Text>
 
                   <Text style={styles.docSectionTitle}>4. Modificaciones a los Términos</Text>
@@ -180,7 +180,7 @@ export default function AboutScreen() {
 
               {activeModal === 'privacy' && (
                 <View style={styles.docContainer}>
-                  <Text style={styles.docH1}>Política de Privacidad de Y-Alerta</Text>
+                  <Text style={styles.docH1}>Política de Privacidad de GeoTrack</Text>
                   <Text style={styles.docDate}>Última actualización: 23 de Junio de 2026</Text>
 
                   <Text style={styles.docSectionTitle}>1. Datos Recopilados y Origen</Text>
@@ -210,7 +210,7 @@ export default function AboutScreen() {
 
                   <Text style={styles.docSectionTitle}>3. Confidencialidad y Seguridad</Text>
                   <Text style={styles.docText}>
-                    Y-Alerta no vende, comercializa ni comparte la ubicación geográfica de sus animales ni los planos de sus potreros con terceros. Toda la transmisión de datos desde los sensores hacia los servidores se realiza de forma encriptada bajo protocolos HTTPS/MQTTS.
+                    GeoTrack no vende, comercializa ni comparte la ubicación geográfica de sus animales ni los planos de sus potreros con terceros. Toda la transmisión de datos desde los sensores hacia los servidores se realiza de forma encriptada bajo protocolos HTTPS/MQTTS.
                   </Text>
 
                   <Text style={styles.docSectionTitle}>4. Derechos sobre sus Datos</Text>
