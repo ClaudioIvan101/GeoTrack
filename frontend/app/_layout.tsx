@@ -22,8 +22,6 @@ export default function RootLayout() {
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
             <Stack.Screen name="index" />
             <Stack.Screen name="(auth)" />
-            <Stack.Screen name="(admin)" />
-            <Stack.Screen name="(main)" />
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="select-establishment" />
           </Stack>

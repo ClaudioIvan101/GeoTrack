@@ -162,9 +162,11 @@ export function AppProvider({ children }: PropsWithChildren) {
           setAnimals(nextAnimals);
         }
 
-        await refreshData();
       } finally {
-        if (active) setHydrating(false);
+        if (active) {
+          setHydrating(false);
+          void refreshData().catch(() => null);
+        }
       }
     }
 

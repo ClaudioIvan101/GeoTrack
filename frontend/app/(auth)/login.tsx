@@ -19,7 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Button } from '@/components/ui';
 import { useAppState } from '@/state/AppContext';
-import { supabase } from '@/lib/supabase';
+import { hasSupabaseConfig, supabase } from '@/lib/supabase';
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 
@@ -141,6 +141,11 @@ export default function LoginScreen() {
     const errs = { email: !trimmedEmail, password: !password.trim() };
     setLoginErrors(errs);
     if (errs.email || errs.password) return;
+
+    if (!hasSupabaseConfig || !supabase) {
+      setServerError('La autenticacion no esta configurada. Revise EXPO_PUBLIC_SUPABASE_URL y EXPO_PUBLIC_SUPABASE_ANON_KEY.');
+      return;
+    }
 
     setServerError('');
     setLoading(true);
