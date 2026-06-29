@@ -1,14 +1,33 @@
+import { useState, useCallback } from 'react';
 import { Activity, Bell, ChevronDown, Map, MapPin, Plus, ShieldAlert, Battery, Calendar } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, shadow, spacing, typography } from '@/constants/colors';
 import { useAppState } from '@/state/AppContext';
+import { getJsonStorage } from '@/lib/storage';
 
 export function DashboardScreen() {
   const { animals, alerts } = useAppState();
   const insets = useSafeAreaInsets();
   const unreadCount = alerts.filter((item) => !item.read).length;
+  const [selectedEstancia, setSelectedEstancia] = useState<any>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      async function loadSelected() {
+        try {
+          const est = await getJsonStorage<any>('geotrack/selectedEstablishment');
+          if (est) {
+            setSelectedEstancia(est);
+          }
+        } catch (err) {
+          console.error('Error loading selected establishment:', err);
+        }
+      }
+      void loadSelected();
+    }, [])
+  );
 
   return (
     <View style={styles.screen}>
@@ -24,7 +43,7 @@ export function DashboardScreen() {
         <View style={styles.headerRow}>
           <Pressable style={styles.locationPill}>
             <MapPin size={15} color="#7D491C" />
-            <Text style={styles.locationText}>Estancia La Margarita</Text>
+            <Text style={styles.locationText}>{selectedEstancia?.nombre || 'Estancia La Margarita'}</Text>
             <ChevronDown size={15} color="rgba(15, 15, 16, 0.4)" />
           </Pressable>
           <Pressable style={styles.bell} onPress={() => router.push('/(tabs)/alerts')}>
@@ -50,7 +69,7 @@ export function DashboardScreen() {
               <MapPin size={18} color="#7D491C" />
             </View>
             <View style={styles.metricTexts}>
-              <Text style={styles.metricValue}>850</Text>
+              <Text style={styles.metricValue}>{selectedEstancia?.hectareas || '850'}</Text>
               <Text style={styles.metricLabel}>Hectáreas totales</Text>
             </View>
           </View>

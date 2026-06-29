@@ -17,6 +17,9 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, radius, shadow, spacing } from '@/constants/colors';
 import { useMapData, type MapAnimal, type MapPotrero } from '@/features/mapa-geocerca/hooks/useMapData';
 import { useAppState } from '@/state/AppContext';
+import { useCowSimulation } from '@/features/cow-simulation';
+import { supabase } from '@/lib/supabase';
+import { getJsonStorage } from '@/lib/storage';
 
 const Maps = Platform.OS === 'web' ? null : require('react-native-maps');
 const MapView = Maps?.default;
@@ -113,6 +116,7 @@ export default function MapScreen() {
 
   const [selectedAnimal, setSelectedAnimal] = useState<(MapAnimal & { categoria: string; raza: string }) | null>(null);
   const [selectedPotrero, setSelectedPotrero] = useState<MapPotrero | null>(null);
+  const [mainPerimeter, setMainPerimeter] = useState<{ latitude: number; longitude: number }[] | null>(null);
 
   // Estados del Modal de Filtros Avanzados
   const [filterModalVisible, setFilterModalVisible] = useState(false);
@@ -135,8 +139,111 @@ export default function MapScreen() {
   const [showGateways, setShowGateways] = useState(false);
   const [showRastro, setShowRastro] = useState(true);
   const [offlineMode, setOfflineMode] = useState(false);
+  const [simulationEnabled, setSimulationEnabled] = useState(false);
+
+  const simulationPotreros = useMemo(() => {
+    if (potreros.length > 0) return potreros;
+    if (mainPerimeter && mainPerimeter.length > 0) {
+      return [{
+        id: 'main-perimeter-potrero',
+        nombre: 'Potrero Principal',
+        vertices: mainPerimeter,
+        color: 'rgba(169, 190, 119, 0.16)',
+      }];
+    }
+    return [];
+  }, [potreros, mainPerimeter]);
+
+  const {
+    simulatedAnimals,
+    forceEscape,
+  } = useCowSimulation({
+    animals: matchedAnimales,
+    potreros: simulationPotreros,
+    enabled: simulationEnabled,
+  });
+
+  const displayAnimales = useMemo(() => {
+    if (simulationEnabled) {
+      return simulatedAnimals.map(sa => {
+        const dbAnimal = stateAnimals.find(
+          (a) => a.caravana === sa.caravana || a.id === sa.id
+        );
+        return {
+          id: sa.id,
+          nombre: sa.nombre,
+          caravana: sa.caravana,
+          estado: sa.estado,
+          bateria: sa.bateria,
+          potrero: sa.potrero,
+          ultimaLectura: sa.ultimaLectura,
+          coordenadas: sa.coordenadas,
+          color: sa.estado === 'alerta' ? colors.alert : colors.success,
+          categoria: dbAnimal?.categoria || 'Vaca',
+          raza: dbAnimal?.raza || 'Hereford',
+        };
+      });
+    }
+    return filteredAnimales;
+  }, [simulationEnabled, simulatedAnimals, filteredAnimales, stateAnimals]);
 
   const mapRef = useRef<any>(null);
+
+  useEffect(() => {
+    async function loadPerimeter() {
+      try {
+        const est = await getJsonStorage<any>('geotrack/selectedEstablishment');
+        if (!est?.id) return;
+
+        const { data, error } = await supabase
+          .from('estancia_perimeters')
+          .select('*')
+          .eq('estancia_id', est.id)
+          .limit(1)
+          .maybeSingle();
+
+        if (error) {
+          console.error('Error fetching perimeter:', error);
+          return;
+        }
+
+        if (data && data.coordinates) {
+          const parsedGeoJson = typeof data.coordinates === 'string'
+            ? JSON.parse(data.coordinates)
+            : data.coordinates;
+
+          if (parsedGeoJson && parsedGeoJson.coordinates && Array.isArray(parsedGeoJson.coordinates)) {
+            const ring = parsedGeoJson.coordinates[0];
+            if (Array.isArray(ring)) {
+              const mapped = ring.map((c: any) => ({
+                latitude: c[1],
+                longitude: c[0],
+              }));
+
+              setMainPerimeter(mapped);
+
+              if (mapped.length > 0 && mapRef.current) {
+                const centroid = getCentroid(mapped);
+                mapRef.current.animateToRegion({
+                  ...centroid,
+                  latitudeDelta: 0.03,
+                  longitudeDelta: 0.03,
+                }, 1000);
+              }
+            }
+          }
+        }
+      } catch (err) {
+        console.error('Error in loadPerimeter:', err);
+      }
+    }
+
+    const timer = setTimeout(() => {
+      void loadPerimeter();
+    }, 800);
+
+    return () => clearTimeout(timer);
+  }, []);
 
   // Vinculación de datos de mapa con la base de datos de inventario
   const matchedAnimales = useMemo(() => {
@@ -356,6 +463,16 @@ export default function MapScreen() {
               setSelectedPotrero(null);
             }}
           >
+            {/* Perímetro General de la Estancia (Supabase) */}
+            {mainPerimeter && (
+              <Polygon
+                coordinates={mainPerimeter}
+                strokeColor={colors.alert}
+                strokeWidth={3}
+                fillColor="rgba(211, 47, 47, 0.04)"
+              />
+            )}
+
             {/* Polígonos de Potreros */}
             {showPotreros && potreros.map((potrero) => {
               const isSelected = selectedPotrero?.id === potrero.id;
@@ -380,7 +497,7 @@ export default function MapScreen() {
             {showPotreros && potreros.map((potrero) => {
               const centroid = getCentroid(potrero.vertices);
               const isSelected = selectedPotrero?.id === potrero.id;
-              const animalsIn = matchedAnimales.filter((a) => a.potrero === potrero.nombre);
+              const animalsIn = displayAnimales.filter((a) => a.potrero === potrero.nombre);
               
               return (
                 <Marker
@@ -431,7 +548,7 @@ export default function MapScreen() {
             )}
 
             {/* Marcadores de Animales */}
-            {showAnimales && filteredAnimales.map((animal) => {
+            {showAnimales && displayAnimales.map((animal) => {
               const isSelected = selectedAnimal?.id === animal.id;
               
               return (
@@ -482,7 +599,7 @@ export default function MapScreen() {
             <View style={styles.headerTextContainer}>
               <Text style={styles.headerTitle}>GeoTrack Campo</Text>
               <Text style={styles.headerSubtitle}>
-                {potreros.length} {potreros.length === 1 ? 'Lote' : 'Lotes'} • {filteredAnimales.length} {filteredAnimales.length === 1 ? 'Cabeza activa' : 'Cabezas activas'}
+                {potreros.length} {potreros.length === 1 ? 'Lote' : 'Lotes'} • {displayAnimales.length} {displayAnimales.length === 1 ? 'Cabeza activa' : 'Cabezas activas'}
               </Text>
             </View>
             <View
@@ -498,6 +615,19 @@ export default function MapScreen() {
             </View>
           </View>
         </View>
+
+        {/* Banner de Modo Simulación */}
+        {simulationEnabled && (
+          <View style={styles.simulationBanner}>
+            <View style={styles.simulationBannerContent}>
+              <MaterialCommunityIcons name="alert-circle-outline" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
+              <Text style={styles.simulationBannerText}>Simulación Activa (Local)</Text>
+            </View>
+            <Pressable style={styles.escapeBtn} onPress={forceEscape}>
+              <Text style={styles.escapeBtnText}>Forzar Escape</Text>
+            </Pressable>
+          </View>
+        )}
 
         {/* Banner de Modo Offline/Cache */}
         {offlineMode && (
@@ -526,6 +656,21 @@ export default function MapScreen() {
 
         {/* --- CONTROLES FLOTANTES A LA DERECHA (CAPAS Y FILTROS) --- */}
         <View style={styles.rightFloatingControls}>
+          {/* Botón de Simulación */}
+          <Pressable
+            style={[
+              styles.floatingLayersBtn,
+              simulationEnabled && { backgroundColor: '#F59E0B' }
+            ]}
+            onPress={() => setSimulationEnabled(!simulationEnabled)}
+          >
+            <MaterialCommunityIcons
+              name={simulationEnabled ? "play-circle" : "play-circle-outline"}
+              size={22}
+              color={simulationEnabled ? "#FFFFFF" : "#7D491C"}
+            />
+          </Pressable>
+
           {/* Botón de Capas */}
           <Pressable style={styles.floatingLayersBtn} onPress={() => setLayersModalVisible(true)}>
             <MaterialCommunityIcons name="layers-outline" size={22} color="#7D491C" />
@@ -681,7 +826,7 @@ export default function MapScreen() {
               <View style={styles.consoleDivider} />
               <View style={styles.consoleMetric}>
                 <View style={[styles.consoleDot, { backgroundColor: colors.success }]} />
-                <Text style={styles.consoleValue}>{filteredAnimales.length}</Text>
+                <Text style={styles.consoleValue}>{displayAnimales.length}</Text>
                 <Text style={styles.consoleLabel}>Ganado</Text>
               </View>
               <View style={styles.consoleDivider} />
@@ -690,7 +835,7 @@ export default function MapScreen() {
                   style={[
                     styles.consoleDot,
                     {
-                      backgroundColor: filteredAnimales.some((a) => a.estado !== 'ok')
+                      backgroundColor: displayAnimales.some((a) => a.estado !== 'ok')
                         ? colors.alert
                         : colors.success,
                     },
@@ -700,13 +845,13 @@ export default function MapScreen() {
                   style={[
                     styles.consoleValue,
                     {
-                      color: filteredAnimales.some((a) => a.estado !== 'ok')
+                      color: displayAnimales.some((a) => a.estado !== 'ok')
                         ? colors.alert
                         : '#101612',
                     },
                   ]}
                 >
-                  {filteredAnimales.filter((a) => a.estado !== 'ok').length}
+                  {displayAnimales.filter((a) => a.estado !== 'ok').length}
                 </Text>
                 <Text style={styles.consoleLabel}>Alertas</Text>
               </View>
@@ -1755,5 +1900,43 @@ const styles = StyleSheet.create({
     color: '#101612',
     fontSize: 14,
     fontWeight: '700',
+  },
+  simulationBanner: {
+    position: 'absolute',
+    top: 90,
+    left: 16,
+    right: 16,
+    backgroundColor: '#F59E0B',
+    borderRadius: radius.md,
+    padding: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    zIndex: 99,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  simulationBannerContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  simulationBannerText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  escapeBtn: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: radius.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  escapeBtnText: {
+    color: '#F59E0B',
+    fontSize: 11,
+    fontWeight: '800',
   },
 });

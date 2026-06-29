@@ -1,11 +1,12 @@
-import { useState } from 'react';
-import { StyleSheet, Text, View, Pressable, ScrollView } from 'react-native';
+import { useState, useEffect } from 'react';
+import { StyleSheet, Text, View, Pressable, ScrollView, ActivityIndicator } from 'react-native';
 import { router, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, shadow } from '@/constants/colors';
 import { useAppState } from '@/state/AppContext';
 import { setJsonStorage } from '@/lib/storage';
+import { supabase } from '@/lib/supabase';
 
 const ESTABLECIMIENTOS = [
   {
@@ -39,7 +40,10 @@ type EstablishmentId = (typeof ESTABLECIMIENTOS)[number]['id'];
 export default function SelectEstablishmentScreen() {
   const insets = useSafeAreaInsets();
   const { session } = useAppState();
-  const [selectedId, setSelectedId] = useState<EstablishmentId>('ombu');
+  const [establishments, setEstablishments] = useState<any[]>([]);
+  const [selectedId, setSelectedId] = useState<string>('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   // Calcula iniciales para el avatar
   const userInitials = session?.fullName
@@ -51,8 +55,70 @@ export default function SelectEstablishmentScreen() {
         .toUpperCase()
     : 'US';
 
+  useEffect(() => {
+    async function loadEstancias() {
+      if (!session) return;
+      setLoading(true);
+      setError('');
+      try {
+        const client = supabase;
+        if (!client) throw new Error('Supabase no configurado');
+        
+        let list = [];
+        if (session.role === 'superadmin') {
+          const { data, error: err } = await client
+            .from('estancias')
+            .select('*')
+            .eq('tenant_id', session.tenantId)
+            .eq('estado', 'activa');
+          if (err) throw err;
+          list = data || [];
+        } else {
+          // 'dueno'
+          const { data: links, error: linksErr } = await client
+            .from('estancia_accounts')
+            .select('estancia_id')
+            .eq('account_id', session.accountId);
+          if (linksErr) throw linksErr;
+          
+          const estanciaIds = (links || []).map(l => l.estancia_id);
+          if (estanciaIds.length > 0) {
+            const { data, error: err } = await client
+              .from('estancias')
+              .select('*')
+              .in('id', estanciaIds)
+              .eq('estado', 'activa');
+            if (err) throw err;
+            list = data || [];
+          }
+        }
+        
+        const icons = ['tractor', 'terrain', 'tree'];
+        const formatted = list.map((est, index) => ({
+          id: est.id,
+          nombre: est.nombre || 'Estancia sin nombre',
+          provincia: est.provincia ? `${est.localidad || ''}, ${est.provincia}` : 'Sin ubicación',
+          cabezas: Math.floor(Math.random() * 150) + 50,
+          hectareas: Number(est.hectareas).toLocaleString('es-AR'),
+          icon: icons[index % icons.length]
+        }));
+        
+        setEstablishments(formatted);
+        if (formatted.length > 0) {
+          setSelectedId(formatted[0].id);
+        }
+      } catch (err) {
+        console.error('Error loading estancias:', err);
+        setError('No se pudieron cargar tus estancias reales.');
+      } finally {
+        setLoading(false);
+      }
+    }
+    void loadEstancias();
+  }, [session]);
+
   const handleConfirm = async () => {
-    const selected = ESTABLECIMIENTOS.find((e) => e.id === selectedId);
+    const selected = establishments.find((e) => e.id === selectedId);
     if (selected) {
       await setJsonStorage('geotrack/selectedEstablishment', selected);
     }
@@ -90,7 +156,28 @@ export default function SelectEstablishmentScreen() {
 
         {/* Grupo de tarjetas de selección */}
         <View style={styles.listContainer}>
-          {ESTABLECIMIENTOS.map((est) => {
+          {loading && (
+            <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+              <ActivityIndicator size="large" color="#7D491C" />
+              <Text style={{ marginTop: 12, color: 'rgba(15, 15, 16, 0.5)', fontWeight: '600' }}>Cargando estancias reales...</Text>
+            </View>
+          )}
+
+          {!!error && (
+            <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+              <MaterialCommunityIcons name="alert-circle-outline" size={32} color="#D32F2F" />
+              <Text style={{ marginTop: 12, color: '#D32F2F', fontWeight: '700', textAlign: 'center' }}>{error}</Text>
+            </View>
+          )}
+
+          {!loading && !error && establishments.length === 0 && (
+            <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+              <MaterialCommunityIcons name="map-marker-off-outline" size={32} color="rgba(15, 15, 16, 0.4)" />
+              <Text style={{ marginTop: 12, color: 'rgba(15, 15, 16, 0.6)', fontWeight: '700', textAlign: 'center' }}>No tienes estancias asignadas.</Text>
+            </View>
+          )}
+
+          {!loading && !error && establishments.map((est) => {
             const isSelected = selectedId === est.id;
 
             return (

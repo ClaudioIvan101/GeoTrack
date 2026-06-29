@@ -1,170 +1,73 @@
-import React, { useState } from 'react'
-import { View, Text, TextInput, TouchableOpacity, Dimensions } from 'react-native'
-import MapView, { Polygon, Marker } from 'react-native-maps'
-import { useRouter } from 'expo-router'
-import { Save, RotateCcw, Trash2 } from 'lucide-react-native'
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 
-const { width, height } = Dimensions.get('window')
+import { AdminBadge, AdminCard, AdminHeader, AdminPage, AdminScroll, SectionHeader, adminTheme, toneForStatus } from '@/components/admin/AdminUI';
+import { colors, radius, spacing } from '@/constants/colors';
+import { statusLabel, useAdminEstancias } from '@/features/admin-real';
+import { useAppState } from '@/state/AppContext';
 
 export default function TrazarPotreroScreen() {
-  const router = useRouter()
-  const [points, setPoints] = useState<Array<{ latitude: number; longitude: number }>>([])
-  const [name, setName] = useState('')
-
-  const initialRegion = {
-    latitude: -27.4516,
-    longitude: -58.9869,
-    latitudeDelta: 0.05,
-    longitudeDelta: 0.05,
-  }
-
-  function handleMapPress(e: any) {
-    const { coordinate } = e.nativeEvent
-    setPoints((p) => [...p, { latitude: coordinate.latitude, longitude: coordinate.longitude }])
-  }
-
-  function undoLast() {
-    setPoints((p) => (p.length ? p.slice(0, -1) : p))
-  }
-
-  function clearAll() {
-    setPoints([])
-  }
-
-  function savePotrero() {
-    if (points.length < 3) {
-      console.log('Need at least 3 points to form a polygon')
-      return
-    }
-
-    // Build WKT POLYGON((lng lat, lng lat, ...)) and ensure closed ring
-    const coords = [...points]
-    const first = coords[0]
-    const last = coords[coords.length - 1]
-    if (first.latitude !== last.latitude || first.longitude !== last.longitude) {
-      coords.push(first)
-    }
-    const wktCoords = coords.map((c) => `${c.longitude} ${c.latitude}`).join(', ')
-    const wkt = `POLYGON((${wktCoords}))`
-    console.log('WKT Polygon:', wkt)
-  }
+  const router = useRouter();
+  const { session } = useAppState();
+  const estancias = useAdminEstancias(session?.tenantId);
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#1A1A1A' }}>
-      <MapView
-        provider={"google"}
-        mapType="satellite"
-        style={{ flex: 1 }}
-        initialRegion={initialRegion}
-        onPress={handleMapPress}
-      >
-        {points.length > 0 && (
-          <Polygon
-            coordinates={points}
-            strokeColor="#10B981"
-            strokeWidth={3}
-            fillColor="rgba(16, 185, 129, 0.2)"
-          />
-        )}
+    <AdminPage>
+      <AdminHeader title="Mapa de estancia" subtitle="Elegir campo real para editar perimetro y potreros" onBack={() => router.back()} />
 
-        {points.map((pt, idx) => (
-          <Marker
-            key={`pt-${idx}`}
-            coordinate={{ latitude: pt.latitude, longitude: pt.longitude }}
-          />
+      <AdminScroll>
+        <AdminCard style={styles.infoCard}>
+          <View style={styles.infoIcon}>
+            <MaterialCommunityIcons name="vector-polygon" size={24} color={colors.primary} />
+          </View>
+          <View style={styles.infoBody}>
+            <Text style={styles.infoTitle}>Editor por estancia</Text>
+            <Text style={styles.infoText}>El perimetro principal queda bloqueado para el dueno. Los potreros se dibujan como lotes internos.</Text>
+          </View>
+        </AdminCard>
+
+        <SectionHeader icon="barn" title="Estancias disponibles" />
+        {estancias.loading ? (
+          <View style={styles.loading}>
+            <ActivityIndicator color={colors.primary} />
+            <Text style={styles.loadingText}>Cargando estancias...</Text>
+          </View>
+        ) : null}
+        {estancias.error ? <Text style={styles.errorText}>{estancias.error}</Text> : null}
+        {estancias.data.map((estancia) => (
+          <Pressable
+            key={estancia.id}
+            style={styles.row}
+            onPress={() => router.push(`/(admin)/estancias/${estancia.id}/perimetro` as any)}
+          >
+            <View style={styles.rowIcon}>
+              <MaterialCommunityIcons name="barn" size={21} color={colors.primary} />
+            </View>
+            <View style={styles.rowBody}>
+              <Text style={styles.rowTitle}>{estancia.nombre}</Text>
+              <Text style={styles.rowText}>{estancia.localidad}, {estancia.provincia} · {estancia.potrerosCount} potreros</Text>
+            </View>
+            <AdminBadge label={statusLabel(estancia.estado)} tone={toneForStatus(estancia.estado)} />
+          </Pressable>
         ))}
-      </MapView>
-
-      {/* Top floating panel */}
-      <View
-        style={{
-          position: 'absolute',
-          top: 16,
-          left: 12,
-          right: 12,
-          backgroundColor: '#262626',
-          borderRadius: 12,
-          padding: 12,
-        }}
-      >
-        <Text style={{ color: '#FDFDFD', fontSize: 16, fontWeight: '700', marginBottom: 6 }}>Nombre del Potrero</Text>
-        <TextInput
-          value={name}
-          onChangeText={setName}
-          placeholder="Potrero de Toros"
-          placeholderTextColor="#737373"
-          style={{
-            backgroundColor: '#1A1A1A',
-            borderColor: '#3D3D3D',
-            borderWidth: 1,
-            borderRadius: 12,
-            padding: 10,
-            color: '#FDFDFD',
-            marginBottom: 8,
-          }}
-        />
-        <Text style={{ color: '#D1D1D1' }}>Puntos marcados: {points.length}</Text>
-      </View>
-
-      {/* Floating action buttons container */}
-      <View
-        style={{
-          position: 'absolute',
-          bottom: 16,
-          left: 12,
-          right: 12,
-          flexDirection: 'row',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-        }}
-      >
-        <TouchableOpacity
-          onPress={savePotrero}
-          activeOpacity={0.9}
-          style={{
-            backgroundColor: '#10B981',
-            paddingVertical: 14,
-            paddingHorizontal: 18,
-            borderRadius: 14,
-            flexDirection: 'row',
-            alignItems: 'center',
-            width: (width - 48) * 0.58,
-          }}
-        >
-          <Save color="#000" width={20} height={20} />
-          <Text style={{ color: '#000', fontWeight: '700', marginLeft: 10 }}>Guardar Potrero</Text>
-        </TouchableOpacity>
-
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <TouchableOpacity
-            onPress={undoLast}
-            style={{
-              backgroundColor: '#262626',
-              padding: 12,
-              borderRadius: 12,
-              justifyContent: 'center',
-              alignItems: 'center',
-            }}
-          >
-            <RotateCcw color="#FDFDFD" width={18} height={18} />
-            <Text style={{ color: '#FDFDFD', fontSize: 12, marginTop: 4 }}>Undo</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={clearAll}
-            style={{
-              backgroundColor: '#262626',
-              padding: 12,
-              borderRadius: 12,
-              justifyContent: 'center',
-              alignItems: 'center',
-            }}
-          >
-            <Trash2 color="#FDFDFD" width={18} height={18} />
-            <Text style={{ color: '#FDFDFD', fontSize: 12, marginTop: 4 }}>Clear</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    </View>
-  )
+      </AdminScroll>
+    </AdminPage>
+  );
 }
+
+const styles = StyleSheet.create({
+  infoCard: { flexDirection: 'row', gap: spacing.md },
+  infoIcon: { alignItems: 'center', backgroundColor: adminTheme.primarySoft, borderRadius: radius.md, height: 48, justifyContent: 'center', width: 48 },
+  infoBody: { flex: 1 },
+  infoTitle: { color: adminTheme.ink, fontSize: 16, fontWeight: '900' },
+  infoText: { color: adminTheme.sub, fontSize: 12, fontWeight: '700', lineHeight: 18, marginTop: 4 },
+  loading: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, padding: spacing.md },
+  loadingText: { color: adminTheme.sub, fontSize: 13, fontWeight: '800' },
+  errorText: { color: colors.alert, fontSize: 13, fontWeight: '800', marginBottom: spacing.sm },
+  row: { alignItems: 'center', backgroundColor: '#FFFFFF', borderColor: adminTheme.border, borderRadius: radius.lg, borderWidth: 1, flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.sm, padding: spacing.md },
+  rowIcon: { alignItems: 'center', backgroundColor: adminTheme.primarySoft, borderRadius: radius.md, height: 44, justifyContent: 'center', width: 44 },
+  rowBody: { flex: 1 },
+  rowTitle: { color: adminTheme.ink, fontSize: 14, fontWeight: '900' },
+  rowText: { color: adminTheme.sub, fontSize: 12, fontWeight: '700', marginTop: 3 },
+});

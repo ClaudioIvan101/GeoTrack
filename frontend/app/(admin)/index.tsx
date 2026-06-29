@@ -1,292 +1,167 @@
-import { useRouter } from 'expo-router'
-import { SafeAreaView, View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native'
-import { Plus, Users, Cpu, Wifi, ChevronRight, Circle } from 'lucide-react-native'
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import type { ComponentProps } from 'react';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+
+import {
+  AdminBadge,
+  AdminCard,
+  AdminHeader,
+  AdminMetric,
+  AdminPage,
+  AdminScroll,
+  SectionHeader,
+  adminTheme,
+  toneForStatus,
+} from '@/components/admin/AdminUI';
+import { colors, radius, spacing } from '@/constants/colors';
+import { statusLabel, useAdminDashboard, useAdminEstancias } from '@/features/admin-real';
+import { useAppState } from '@/state/AppContext';
 
 export default function AdminIndex() {
-  const router = useRouter()
+  const router = useRouter();
+  const { logout, session } = useAppState();
+  const tenantId = session?.tenantId;
+  const dashboard = useAdminDashboard(tenantId);
+  const estancias = useAdminEstancias(tenantId);
+  const summary = dashboard.data;
+
+
 
   return (
-    <SafeAreaView style={styles.page}>
-      <View style={styles.header}>
-        <View style={styles.headerText}>
-          <Text style={styles.brand}>Consola GeoTrack</Text>
-          <View style={styles.statusRow}>
-            <Circle color="#22c55e" width={10} height={10} style={styles.statusDot} />
-            <Text style={styles.statusText}>Servidor: Online</Text>
-          </View>
-        </View>
-
-        <TouchableOpacity style={styles.addButton} onPress={() => router.push('/(admin)/alta-cliente')}>
-          <Plus color="#000" width={20} height={20} />
-        </TouchableOpacity>
+    <AdminPage>
+      <View style={{ paddingTop: 10 }}>
+        <AdminHeader
+          title="Superadmin"
+          subtitle="Control general de GeoTrack"
+          action={{ icon: 'account-plus-outline', label: 'Crear', onPress: () => router.push('/(admin)/alta-cliente' as any) }}
+        />
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.cardGrid}>
-          <View style={styles.statCard}>
-            <Text style={styles.statLabel}>CLIENTES ACTIVOS</Text>
-            <Text style={styles.statValue}>14</Text>
-            <Text style={styles.statSub}>Estancias</Text>
-          </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statLabel}>HARDWARE HABILITADO</Text>
-            <Text style={styles.statValue}>1,250</Text>
-            <Text style={styles.statSub}>Nodos</Text>
-          </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statLabel}>GATEWAYS EN RED</Text>
-            <Text style={styles.statValue}>8</Text>
-            <Text style={styles.statSub}>Antenas</Text>
-          </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statLabel}>ALERTAS DEL SISTEMA</Text>
-            <Text style={styles.statValue}>0</Text>
-            <Text style={styles.statSub}>Fallas</Text>
-          </View>
+      <AdminScroll bottom={130}>
+
+
+        {dashboard.loading ? (
+          <AdminCard style={styles.loadingCard}>
+            <ActivityIndicator color={colors.primary} />
+            <Text style={styles.loadingText}>Cargando metricas reales...</Text>
+          </AdminCard>
+        ) : null}
+
+        {dashboard.error ? (
+          <AdminCard>
+            <Text style={styles.errorText}>{dashboard.error}</Text>
+          </AdminCard>
+        ) : null}
+
+        <View style={styles.metricGrid}>
+          <AdminMetric icon="account-group-outline" label="Cuentas" value={summary?.activeAccounts ?? 0} helper={`${summary?.pendingAccounts ?? 0} pendientes`} tone="success" />
+          <AdminMetric icon="barn" label="Estancias" value={summary?.activeEstancias ?? 0} helper={`${summary?.estanciasTotal ?? 0} totales`} tone="primary" />
+          <AdminMetric icon="vector-polygon" label="Perimetros" value={summary?.configuredPerimeters ?? 0} helper={`${summary?.pendingPerimeters ?? 0} pendientes`} tone={summary?.pendingPerimeters ? 'warning' : 'success'} />
+          <AdminMetric icon="shape-polygon-plus" label="Potreros" value={summary?.potrerosTotal ?? 0} helper="internos reales" tone="info" />
         </View>
 
-        <View style={styles.sectionHeading}>
-          <Text style={styles.sectionTitle}>Eventos recientes de infraestructura</Text>
-          <TouchableOpacity style={styles.viewAllButton} onPress={() => router.push('/(admin)/trazar-potrero')}>
-            <Text style={styles.viewAllText}>Ver todos</Text>
-            <ChevronRight color="#94A3B8" width={16} height={16} />
-          </TouchableOpacity>
+        <SectionHeader icon="view-dashboard-outline" title="Acciones rapidas" />
+        <View style={styles.quickGrid}>
+          <QuickAction icon="account-multiple-outline" title="Cuentas" text="Usuarios, roles y accesos" onPress={() => router.push('/(admin)/cuentas' as any)} />
+          <QuickAction icon="map-marker-radius-outline" title="Estancias" text="Campos, duenos y estado" onPress={() => router.push('/(admin)/estancias' as any)} />
+          <QuickAction icon="account-plus-outline" title="Crear cuenta" text="Cuenta pendiente segura" onPress={() => router.push('/(admin)/alta-cliente' as any)} />
+          <QuickAction icon="vector-polygon" title="Perimetro" text="Trazar limite fijo" onPress={() => router.push('/(admin)/trazar-potrero' as any)} />
         </View>
 
-        <View style={[styles.eventCard, styles.eventPrimary]}>
-          <View style={[styles.eventBullet, { backgroundColor: '#38BDF8' }]} />
-          <View style={styles.eventTextWrap}>
-            <Text style={styles.eventTime}>Hace 2m</Text>
-            <Text style={styles.eventTitle}>Gateway #2 Resistencia conectado</Text>
-          </View>
-        </View>
+        <SectionHeader icon="server-network" title="Estado del sistema" />
+        <AdminCard>
+          <StatusRow label="Supabase Auth" value="Online" tone="success" />
+          <StatusRow label="Tenant activo" value={tenantId ? 'Configurado' : 'Demo'} tone="neutral" />
+          <StatusRow label="Datos admin" value={dashboard.error ? 'Revisar' : 'Online'} tone={dashboard.error ? 'neutral' : 'success'} last />
+        </AdminCard>
 
-        <View style={styles.eventCard}>
-          <View style={[styles.eventBullet, { backgroundColor: '#22c55e' }]} />
-          <View style={styles.eventTextWrap}>
-            <Text style={styles.eventTime}>Hace 15m</Text>
-            <Text style={styles.eventTitle}>Cliente Ganadera del Norte S.A. dado de alta</Text>
-          </View>
-        </View>
-
-        <View style={styles.eventCard}>
-          <View style={[styles.eventBullet, { backgroundColor: '#a855f7' }]} />
-          <View style={styles.eventTextWrap}>
-            <Text style={styles.eventTime}>Hace 1h</Text>
-            <Text style={styles.eventTitle}>Actualización de firmware en Nodo #402 completada</Text>
-          </View>
-        </View>
-      </ScrollView>
+        <SectionHeader icon="history" title="Estancias recientes" />
+        {estancias.data.slice(0, 4).map((estancia) => (
+          <Pressable
+            key={estancia.id}
+            style={styles.estanciaRow}
+            onPress={() => router.push(`/(admin)/estancias/${estancia.id}` as any)}
+          >
+            <View style={styles.estanciaIcon}>
+              <MaterialCommunityIcons name="barn" size={21} color={colors.primary} />
+            </View>
+            <View style={styles.estanciaBody}>
+              <Text style={styles.estanciaName}>{estancia.nombre}</Text>
+              <Text style={styles.estanciaMeta}>{estancia.localidad}, {estancia.provincia} · {estancia.potrerosCount} potreros</Text>
+            </View>
+            <AdminBadge label={statusLabel(estancia.estado)} tone={toneForStatus(estancia.estado)} />
+          </Pressable>
+        ))}
+      </AdminScroll>
 
       <View style={styles.bottomNav}>
-        <TouchableOpacity style={[styles.navItem, styles.navItemLeft]} onPress={() => router.push('/(admin)/alta-cliente')}>
-          <Users color="#94A3B8" width={20} height={20} />
-          <Text style={styles.navLabel}>Clientes</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={[styles.navItem, styles.navItemCenter]} onPress={() => {}}>
-          <Wifi color="#fff" width={20} height={20} />
-          <Text style={styles.navLabelActive}>Consola</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={[styles.navItem, styles.navItemRight]} onPress={() => router.push('/(admin)/trazar-potrero')}>
-          <Cpu color="#94A3B8" width={20} height={20} />
-          <Text style={styles.navLabel}>Hardware</Text>
-        </TouchableOpacity>
+        <NavItem icon="account-group-outline" label="Cuentas" onPress={() => router.push('/(admin)/cuentas' as any)} />
+        <NavItem icon="shield-crown-outline" label="Consola" active onPress={() => {}} />
+        <NavItem icon="barn" label="Estancias" onPress={() => router.push('/(admin)/estancias' as any)} />
+        <NavItem icon="account-circle-outline" label="Perfil" onPress={() => router.push('/(admin)/perfil' as any)} />
       </View>
-    </SafeAreaView>
-  )
+    </AdminPage>
+  );
+}
+
+function QuickAction({ icon, title, text, onPress }: { icon: ComponentProps<typeof MaterialCommunityIcons>['name']; title: string; text: string; onPress: () => void }) {
+  return (
+    <Pressable style={styles.quickCard} onPress={onPress}>
+      <View style={styles.quickIcon}>
+        <MaterialCommunityIcons name={icon} size={22} color={colors.primary} />
+      </View>
+      <Text style={styles.quickTitle}>{title}</Text>
+      <Text style={styles.quickText} numberOfLines={2}>{text}</Text>
+    </Pressable>
+  );
+}
+
+function StatusRow({ label, value, tone, last }: { label: string; value: string; tone: 'success' | 'neutral'; last?: boolean }) {
+  return (
+    <View style={[styles.statusRow, last && styles.statusRowLast]}>
+      <Text style={styles.statusLabel}>{label}</Text>
+      <AdminBadge label={value} tone={tone} />
+    </View>
+  );
+}
+
+function NavItem({ icon, label, active, danger, onPress }: { icon: ComponentProps<typeof MaterialCommunityIcons>['name']; label: string; active?: boolean; danger?: boolean; onPress: () => void }) {
+  return (
+    <Pressable style={[styles.navItem, active && styles.navItemActive]} onPress={onPress}>
+      <MaterialCommunityIcons name={icon} size={20} color={danger ? colors.alert : active ? colors.primary : adminTheme.sub} />
+      <Text style={[styles.navLabel, active && styles.navLabelActive, danger && styles.navLabelDanger]}>{label}</Text>
+    </Pressable>
+  );
 }
 
 const styles = StyleSheet.create({
-  page: {
-    flex: 1,
-    backgroundColor: '#090A10',
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    paddingHorizontal: 20,
-    paddingTop: 22,
-    paddingBottom: 18,
-  },
-  headerText: {
-    flex: 1,
-    paddingRight: 10,
-  },
-  brand: {
-    color: '#F8FAFC',
-    fontSize: 26,
-    fontWeight: '900',
-    lineHeight: 34,
-  },
-  statusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 10,
-  },
-  statusDot: {
-    marginRight: 8,
-  },
-  statusText: {
-    color: '#94A3B8',
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  addButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 16,
-    backgroundColor: '#F8FAFC',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.16,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 6 },
-  },
-  content: {
-    paddingHorizontal: 20,
-    paddingBottom: 150,
-  },
-  cardGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    gap: 14,
-  },
-  statCard: {
-    width: '48%',
-    backgroundColor: '#111827',
-    borderRadius: 28,
-    padding: 22,
-    marginBottom: 14,
-    shadowColor: '#000',
-    shadowOpacity: 0.12,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 8 },
-  },
-  statLabel: {
-    color: '#94A3B8',
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1,
-    marginBottom: 14,
-  },
-  statValue: {
-    color: '#F8FAFC',
-    fontSize: 34,
-    fontWeight: '900',
-    marginBottom: 8,
-  },
-  statSub: {
-    color: '#CBD5E1',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  sectionHeading: {
-    marginTop: 6,
-    marginBottom: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  sectionTitle: {
-    flex: 1,
-    color: '#F8FAFC',
-    fontSize: 18,
-    fontWeight: '900',
-    marginRight: 12,
-  },
-  viewAllButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  viewAllText: {
-    color: '#94A3B8',
-    fontSize: 13,
-    fontWeight: '700',
-    marginRight: 6,
-  },
-  eventCard: {
-    backgroundColor: '#111827',
-    borderRadius: 24,
-    padding: 18,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 12,
-  },
-  eventPrimary: {
-    borderWidth: 1,
-    borderColor: 'rgba(56, 189, 248, 0.16)',
-  },
-  eventBullet: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    marginTop: 4,
-    marginRight: 14,
-  },
-  eventTextWrap: {
-    flex: 1,
-  },
-  eventTime: {
-    color: '#94A3B8',
-    fontSize: 12,
-    fontWeight: '700',
-    marginBottom: 6,
-  },
-  eventTitle: {
-    color: '#F8FAFC',
-    fontSize: 15,
-    fontWeight: '800',
-    lineHeight: 22,
-  },
-  bottomNav: {
-    position: 'absolute',
-    left: 18,
-    right: 18,
-    bottom: 18,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: '#020617',
-    borderRadius: 28,
-    paddingVertical: 16,
-    paddingHorizontal: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(148, 163, 184, 0.12)',
-    shadowColor: '#000',
-    shadowOpacity: 0.18,
-    shadowRadius: 22,
-    shadowOffset: { width: 0, height: 10 },
-  },
-  navItem: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 10,
-    borderRadius: 18,
-    minWidth: 92,
-  },
-  navItemLeft: {
-    backgroundColor: 'transparent',
-  },
-  navItemCenter: {
-    backgroundColor: '#111827',
-  },
-  navItemRight: {
-    backgroundColor: 'transparent',
-  },
-  navLabel: {
-    marginTop: 6,
-    fontSize: 11,
-    color: '#94A3B8',
-    fontWeight: '700',
-  },
-  navLabelActive: {
-    marginTop: 6,
-    fontSize: 11,
-    color: '#F8FAFC',
-    fontWeight: '800',
-  },
-})
+  roleCard: { alignItems: 'center', backgroundColor: '#FFFFFF', borderColor: adminTheme.border, borderRadius: radius.xl, borderWidth: 1, flexDirection: 'row', gap: spacing.md, marginBottom: spacing.md, padding: spacing.lg },
+  roleIcon: { alignItems: 'center', backgroundColor: adminTheme.primarySoft, borderRadius: radius.md, height: 46, justifyContent: 'center', width: 46 },
+  roleText: { flex: 1 },
+  roleTitle: { color: adminTheme.ink, fontSize: 17, fontWeight: '900' },
+  roleSubtitle: { color: adminTheme.sub, fontSize: 12, fontWeight: '700', marginTop: 3 },
+  loadingCard: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm },
+  loadingText: { color: adminTheme.sub, fontSize: 13, fontWeight: '800' },
+  errorText: { color: colors.alert, fontSize: 13, fontWeight: '800' },
+  metricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  quickCard: { backgroundColor: '#FFFFFF', borderColor: adminTheme.border, borderRadius: radius.xl, borderWidth: 1, padding: spacing.md, width: '47.5%' },
+  quickIcon: { alignItems: 'center', backgroundColor: adminTheme.primarySoft, borderRadius: radius.md, height: 42, justifyContent: 'center', width: 42, marginBottom: spacing.sm },
+  quickTitle: { color: adminTheme.ink, fontSize: 14, fontWeight: '900', marginBottom: 2 },
+  quickText: { color: adminTheme.sub, fontSize: 11, fontWeight: '700', lineHeight: 14 },
+  statusRow: { alignItems: 'center', borderBottomColor: adminTheme.line, borderBottomWidth: 1, flexDirection: 'row', justifyContent: 'space-between', paddingVertical: spacing.sm },
+  statusRowLast: { borderBottomWidth: 0 },
+  statusLabel: { color: adminTheme.ink, fontSize: 14, fontWeight: '800' },
+  estanciaRow: { alignItems: 'center', backgroundColor: '#FFFFFF', borderColor: adminTheme.border, borderRadius: radius.lg, borderWidth: 1, flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.sm, padding: spacing.md },
+  estanciaIcon: { alignItems: 'center', backgroundColor: '#F7F1E8', borderRadius: radius.md, height: 42, justifyContent: 'center', width: 42 },
+  estanciaBody: { flex: 1 },
+  estanciaName: { color: adminTheme.ink, fontSize: 14, fontWeight: '900' },
+  estanciaMeta: { color: adminTheme.sub, fontSize: 12, fontWeight: '700', marginTop: 3 },
+  bottomNav: { alignItems: 'center', backgroundColor: '#FFFFFF', borderColor: adminTheme.border, borderRadius: 26, borderWidth: 1, bottom: 16, flexDirection: 'row', justifyContent: 'space-between', left: 16, padding: spacing.sm, position: 'absolute', right: 16, elevation: 4 },
+  navItem: { alignItems: 'center', borderRadius: 18, flex: 1, paddingVertical: spacing.sm },
+  navItemActive: { backgroundColor: adminTheme.primarySoft },
+  navLabel: { color: adminTheme.sub, fontSize: 10, fontWeight: '800', marginTop: 4 },
+  navLabelActive: { color: colors.primary },
+  navLabelDanger: { color: colors.alert },
+});

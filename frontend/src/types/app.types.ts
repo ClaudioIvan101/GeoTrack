@@ -2,6 +2,8 @@ import type { CategoriaAnimal } from '@/features/rodeo/types/animal.types';
 
 export interface AuthSession {
   id?: string;
+  accountId?: string;
+  tenantId?: string;
   email: string;
   fullName: string;
   rememberMe: boolean;

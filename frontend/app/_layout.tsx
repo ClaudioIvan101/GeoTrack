@@ -8,11 +8,16 @@ import { AppProvider } from '@/state/AppContext';
 export default function RootLayout() {
   const pathname = usePathname();
   const useTopSafeArea = pathname !== '/' && !pathname.startsWith('/(auth)');
+  const useBottomSafeArea = pathname.startsWith('/(admin)');
+  const edges: ('top' | 'bottom')[] = [
+    ...(useTopSafeArea ? ['top' as const] : []),
+    ...(useBottomSafeArea ? ['bottom' as const] : []),
+  ];
 
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={useTopSafeArea ? ['top'] : []}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={edges}>
         <AppProvider>
           {/*
             Root Stack controla el orden de navegación en la aplicación.

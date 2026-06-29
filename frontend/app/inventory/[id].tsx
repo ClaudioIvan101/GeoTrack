@@ -52,6 +52,7 @@ export default function AnimalDetailScreen() {
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [scannerActive, setScannerActive] = useState(false);
   const [scannerError, setScannerError] = useState('');
   const [scannerLoading, setScannerLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -99,6 +100,20 @@ export default function AnimalDetailScreen() {
     setConfirmSaveOpen(true);
   }
 
+  function openScanner() {
+    setScannerError('');
+    setScannerActive(true);
+    setScannerOpen(true);
+  }
+
+  function closeScanner() {
+    setScannerActive(false);
+    setScannerLoading(false);
+    setTimeout(() => {
+      setScannerOpen(false);
+    }, 80);
+  }
+
   async function resolveQrDevice(rawCode: string) {
     if (scannerLoading) return;
     setScannerError('');
@@ -114,7 +129,7 @@ export default function AnimalDetailScreen() {
       const response = await apiGet<ResolvedDeviceResponse>(`/dispositivos/qr/${encodeURIComponent(token)}`);
       setDraftSensorLoRaId(response.dispositivo.codigo);
       setDraftDispositivoId(response.dispositivo.id);
-      setScannerOpen(false);
+      closeScanner();
     } catch {
       setScannerError('No se pudo vincular el collar. Formato de QR inválido.');
     } finally {
@@ -238,7 +253,7 @@ export default function AnimalDetailScreen() {
                     label={draftDispositivoId ? 'Cambiar QR' : 'Vincular QR'}
                     variant="outline"
                     icon="qrcode-scan"
-                    onPress={() => setScannerOpen(true)}
+                    onPress={openScanner}
                     style={styles.collarButton}
                   />
                   <Button
@@ -414,9 +429,9 @@ export default function AnimalDetailScreen() {
         />
 
         {/* Modal Escáner QR */}
-        <Modal visible={scannerOpen} animationType="slide" onRequestClose={() => setScannerOpen(false)}>
+        <Modal visible={scannerOpen} animationType="none" onRequestClose={closeScanner}>
           <View style={styles.scannerWrap}>
-            <EscanerCaravana onDetected={(code) => void resolveQrDevice(code)} onCancel={() => setScannerOpen(false)} />
+            <EscanerCaravana active={scannerActive} onDetected={(code) => void resolveQrDevice(code)} onCancel={closeScanner} />
             {scannerLoading && <Text style={styles.scannerStatus}>Resolviendo collar...</Text>}
             {scannerError ? <Text style={styles.scannerError}>{scannerError}</Text> : null}
           </View>

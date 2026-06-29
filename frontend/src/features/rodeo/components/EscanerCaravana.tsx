@@ -6,14 +6,19 @@ import { colors, radius, spacing, typography } from '@/constants/colors';
 interface EscanerCaravanaProps {
   onDetected: (code: string) => void;
   onCancel: () => void;
+  active?: boolean;
 }
 
-export function EscanerCaravana({ onDetected, onCancel }: EscanerCaravanaProps) {
+export function EscanerCaravana({ onDetected, onCancel, active = true }: EscanerCaravanaProps) {
   const [permission, requestPermission] = useCameraPermissions();
   const [lastCode, setLastCode] = useState<string | null>(null);
   const [locked, setLocked] = useState(false);
 
   if (!permission) return <View style={styles.centered} />;
+
+  if (!active) {
+    return <View style={styles.cameraOff} />;
+  }
 
   if (!permission.granted) {
     return (
@@ -35,7 +40,7 @@ export function EscanerCaravana({ onDetected, onCancel }: EscanerCaravanaProps) 
         style={styles.camera}
         facing="back"
         barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-        onBarcodeScanned={({ data }) => {
+        onBarcodeScanned={locked ? undefined : ({ data }) => {
           if (locked) return;
           setLocked(true);
           setLastCode(data);
@@ -94,6 +99,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.background,
     padding: spacing.xl,
+  },
+  cameraOff: {
+    flex: 1,
+    backgroundColor: colors.ink,
   },
   helpText: {
     ...typography.bodyM,

@@ -26,8 +26,11 @@ import { hasSupabaseConfig, supabase } from '@/lib/supabase';
 type ViewType = 'login' | 'forgot' | 'redirecting' | 'done';
 
 interface UserProfile {
-  rol: string;
-  activo: boolean;
+  id: string;
+  tenant_id: string;
+  role: string;
+  estado: 'activo' | 'pendiente' | 'inactivo';
+  nombre?: string | null;
 }
 
 // ─── CustomInput ──────────────────────────────────────────────────────────────
@@ -108,8 +111,9 @@ function CustomInput({
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 /** Devuelve la ruta destino según el rol, o null si el rol no está autorizado. */
-function routeForRole(role: string): '/(admin)' | '/(tabs)' | null {
-  if (role === 'admin' || role === 'dueno') return '/(admin)';
+function routeForRole(role: string): '/(admin)' | '/(tabs)' | '/select-establishment' | null {
+  if (role === 'admin' || role === 'superadmin') return '/(admin)';
+  if (role === 'dueno') return '/select-establishment';
   if (role === 'operador' || role === 'visor') return '/(tabs)';
   return null;
 }
@@ -168,54 +172,61 @@ export default function LoginScreen() {
         return; // finally hará setLoading(false)
       }
 
-      // 3. Obtener perfil de la tabla pública
-      //    Usamos el UUID del usuario autenticado como FK más confiable.
-      //    Si tu columna `id` es bigint autoincremental (no UUID), cambiá
-      //    .eq('id', authData.user.id) por .eq('email', trimmedEmail)
+      // 3. Obtener perfil real desde accounts: tenant + rol + estado.
       const { data: profile, error: profileError } = await supabase
-        .from('usuarios')
-        .select('rol, activo')
-        .eq('email', trimmedEmail)   // ← cambiá a .eq('id', authData.user.id) si id es UUID
-        .single<UserProfile>();
+        .from('accounts')
+        .select('id, tenant_id, role, estado, nombre')
+        .or(`auth_user_id.eq.${authData.user.id},email.eq.${trimmedEmail}`)
+        .limit(1)
+        .maybeSingle<UserProfile>();
 
       if (profileError || !profile) {
-        // La sesión quedó activa en Supabase pero no podemos autorizar al usuario:
-        // la cerramos para no dejar un estado inconsistente.
         await supabase.auth.signOut();
-        setServerError(
-          'No se pudo cargar el perfil del usuario. Contacte al administrador.'
-        );
+        setServerError('No se pudo cargar el perfil del usuario. Contacte al administrador.');
         return;
       }
 
-      // 4. Verificar estado activo (boolean nativo de Postgres)
-      if (!profile.activo) {
+      if (profile.estado !== 'activo') {
         await supabase.auth.signOut();
-        setServerError('Usuario inactivo. Contacte al administrador.');
+        setServerError(profile.estado === 'pendiente' ? 'Usuario pendiente de activacion. Contacte al administrador.' : 'Usuario inactivo. Contacte al administrador.');
         return;
       }
 
-      // 5. Verificar rol autorizado
-      const targetRoute = routeForRole(profile.rol);
+      const normalizedRole = profile.role === 'admin' ? 'superadmin' : profile.role;
+      const targetRoute = routeForRole(normalizedRole);
       if (!targetRoute) {
         await supabase.auth.signOut();
-        setServerError(`Rol no autorizado: "${profile.rol}".`);
+        setServerError(`Rol no autorizado: "${normalizedRole}".`);
         return;
       }
 
-      // 6. Persistir sesión en el contexto de la app
+      await supabase
+        .from('accounts')
+        .update({ auth_user_id: authData.user.id, ultimo_acceso: new Date().toISOString(), updated_at: new Date().toISOString() })
+        .eq('id', profile.id)
+        .is('auth_user_id', null);
+
+      await supabase
+        .from('tenant_members')
+        .upsert({ tenant_id: profile.tenant_id, user_id: authData.user.id, role: normalizedRole });
+
+      // 6. Persistir sesion en el contexto de la app
       await login({
         id: authData.user.id,
+        accountId: profile.id,
+        tenantId: profile.tenant_id,
         email: authData.user.email ?? '',
         fullName:
+          profile.nombre ??
           authData.user.user_metadata?.full_name ??
           trimmedEmail.split('@')[0] ??
           'Usuario',
-        role: profile.rol,
+        role: normalizedRole,
         token: authData.session.access_token,
         rememberMe,
       });
 
+      console.log('Login successful! Profile role:', profile.role, 'Normalized role:', normalizedRole, 'Target route:', targetRoute);
       // 7. Navegar — usamos requestAnimationFrame para asegurar que el estado
       //    de React (y Expo Router) ya está sincronizado antes del replace.
       requestAnimationFrame(() => {
@@ -467,9 +478,11 @@ export default function LoginScreen() {
                 disabled={loading}
               />
 
-              {!!serverError && (
-                <Text style={styles.serverErrorText}>{serverError}</Text>
-              )}
+              <View style={styles.serverErrorSlot}>
+                {!!serverError && (
+                  <Text style={styles.serverErrorText}>{serverError}</Text>
+                )}
+              </View>
 
               <Pressable
                 onPress={() => router.push('/(auth)/register')}
@@ -662,13 +675,18 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     marginTop: 6,
   },
-  // ← nuevo: reemplaza el inline style del error de servidor
+  serverErrorSlot: {
+    minHeight: 42,
+    justifyContent: 'center',
+    paddingTop: 10,
+    paddingHorizontal: 4,
+  },
   serverErrorText: {
     color: '#D32F2F',
-    marginTop: 12,
     textAlign: 'center',
     fontSize: 13,
     fontWeight: '500',
+    lineHeight: 18,
   },
   centeredContainer: {
     flex: 1,
