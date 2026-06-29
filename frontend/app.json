@@ -7,6 +7,12 @@
     "scheme": "geotrack",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
+    "icon": "./assets/cow_icon.jpg",
+    "splash": {
+      "image": "./assets/cow_icon.jpg",
+      "resizeMode": "contain",
+      "backgroundColor": "#3B1E0A"
+    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.geotrack.app"

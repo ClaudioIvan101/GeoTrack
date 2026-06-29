@@ -189,7 +189,7 @@ export default function PerimeterDetailScreen() {
                 </View>
               ))}
             </View>
-            <Text style={styles.webFallbackLabel}>Vista Satelital del Perímetro</Text>
+            <Text style={styles.webFallbackLabel}>Vista Satelital del Potrero</Text>
           </View>
         )}
       </View>
@@ -212,7 +212,7 @@ export default function PerimeterDetailScreen() {
         <View style={styles.sheetHeader}>
           <View>
             <Text style={styles.sheetTitle}>{potrero.nombre}</Text>
-            <Text style={styles.sheetSubtitle}>Perímetro Georreferenciado</Text>
+            <Text style={styles.sheetSubtitle}>Potrero Georreferenciado</Text>
           </View>
           <View style={styles.badge}>
             <Text style={styles.badgeText}>{potrero.lotType}</Text>
@@ -247,7 +247,7 @@ export default function PerimeterDetailScreen() {
           <View style={styles.alertCard}>
             <ShieldAlert size={18} color="#D32F2F" />
             <Text style={styles.alertCardText}>
-              {activeAlerts.length} alertas activas dentro de este perímetro
+              {activeAlerts.length} alertas activas dentro de este potrero
             </Text>
           </View>
         ) : (

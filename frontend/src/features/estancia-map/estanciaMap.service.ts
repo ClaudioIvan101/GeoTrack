@@ -40,6 +40,11 @@ function toSupabaseUserId(userId?: string | null) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId) ? userId : null;
 }
 
+function toSupabaseUuid(id?: string | null, fallback = DEFAULT_TENANT_ID) {
+  if (!id) return fallback;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id) ? id : fallback;
+}
+
 function mapPerimeter(row: PerimeterRow): EstanciaPerimeter {
   return {
     id: row.id,
@@ -70,13 +75,18 @@ function mapPotrero(row: PotreroRow): Potrero {
 
 export async function loadEstanciaMap(estanciaId: string, tenantId = DEFAULT_TENANT_ID): Promise<EstanciaMapData> {
   const client = requireSupabase();
+  const validatedTenantId = toSupabaseUuid(tenantId, DEFAULT_TENANT_ID);
   const [perimeterResult, potrerosResult] = await Promise.all([
-    client.from('estancia_perimeters').select('*').eq('tenant_id', tenantId).eq('estancia_id', estanciaId).maybeSingle(),
-    client.from('potreros').select('*').eq('tenant_id', tenantId).eq('estancia_id', estanciaId).order('nombre', { ascending: true }),
+    client.from('estancia_perimeters').select('*').eq('tenant_id', validatedTenantId).eq('estancia_id', estanciaId).maybeSingle(),
+    client.from('potreros').select('*').eq('tenant_id', validatedTenantId).eq('estancia_id', estanciaId).order('nombre', { ascending: true }),
   ]);
 
-  if (perimeterResult.error) throw perimeterResult.error;
-  if (potrerosResult.error) throw potrerosResult.error;
+  if (perimeterResult.error) {
+    throw new Error(`${perimeterResult.error.message} (${perimeterResult.error.details || 'No details'})`);
+  }
+  if (potrerosResult.error) {
+    throw new Error(`${potrerosResult.error.message} (${potrerosResult.error.details || 'No details'})`);
+  }
 
   return {
     perimeter: perimeterResult.data ? mapPerimeter(perimeterResult.data as PerimeterRow) : null,
@@ -92,12 +102,14 @@ export async function saveEstanciaPerimeter(payload: {
 }): Promise<EstanciaPerimeter> {
   const client = requireSupabase();
   const supabaseUserId = toSupabaseUserId(payload.userId);
-  const { data, error } = await client
+  const validatedTenantId = toSupabaseUuid(payload.tenantId, DEFAULT_TENANT_ID);
+  
+  let { data, error } = await client
     .from('estancia_perimeters')
     .upsert(
       {
         estancia_id: payload.estanciaId,
-        tenant_id: payload.tenantId ?? DEFAULT_TENANT_ID,
+        tenant_id: validatedTenantId,
         coordinates: payload.coordinates,
         created_by: supabaseUserId,
         updated_by: supabaseUserId,
@@ -108,14 +120,37 @@ export async function saveEstanciaPerimeter(payload: {
     .select('*')
     .single();
 
-  if (error) throw error;
+  if (error && (error.code === '23503' || error.message?.includes('foreign key'))) {
+    const retryResult = await client
+      .from('estancia_perimeters')
+      .upsert(
+        {
+          estancia_id: payload.estanciaId,
+          tenant_id: validatedTenantId,
+          coordinates: payload.coordinates,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'tenant_id,estancia_id' },
+      )
+      .select('*')
+      .single();
+    data = retryResult.data;
+    error = retryResult.error;
+  }
+
+  if (error) {
+    throw new Error(`${error.message} (${error.details || error.hint || 'No details'})`);
+  }
   return mapPerimeter(data as PerimeterRow);
 }
 
 export async function deleteEstanciaPerimeter(estanciaId: string, tenantId = DEFAULT_TENANT_ID) {
   const client = requireSupabase();
-  const { error } = await client.from('estancia_perimeters').delete().eq('tenant_id', tenantId).eq('estancia_id', estanciaId);
-  if (error) throw error;
+  const validatedTenantId = toSupabaseUuid(tenantId, DEFAULT_TENANT_ID);
+  const { error } = await client.from('estancia_perimeters').delete().eq('tenant_id', validatedTenantId).eq('estancia_id', estanciaId);
+  if (error) {
+    throw new Error(`${error.message} (${error.details || 'No details'})`);
+  }
 }
 
 export async function savePotrero(payload: {
@@ -128,8 +163,10 @@ export async function savePotrero(payload: {
 }): Promise<Potrero> {
   const client = requireSupabase();
   const supabaseUserId = toSupabaseUserId(payload.userId);
+  const validatedTenantId = toSupabaseUuid(payload.tenantId, DEFAULT_TENANT_ID);
+  
   const row: Record<string, unknown> = {
-    tenant_id: payload.tenantId ?? DEFAULT_TENANT_ID,
+    tenant_id: validatedTenantId,
     estancia_id: payload.estanciaId,
     nombre: payload.nombre,
     coordinates: payload.coordinates,
@@ -139,13 +176,33 @@ export async function savePotrero(payload: {
     ...(payload.id ? { id: payload.id } : { created_by: supabaseUserId }),
   };
 
-  const { data, error } = await client.from('potreros').upsert(row as any).select('*').single();
-  if (error) throw error;
+  let { data, error } = await client.from('potreros').upsert(row as any).select('*').single();
+  
+  if (error && (error.code === '23503' || error.message?.includes('foreign key'))) {
+    const fallbackRow = {
+      tenant_id: validatedTenantId,
+      estancia_id: payload.estanciaId,
+      nombre: payload.nombre,
+      coordinates: payload.coordinates,
+      estado: 'activo' as const,
+      updated_at: new Date().toISOString(),
+      ...(payload.id ? { id: payload.id } : {}),
+    };
+    const retryResult = await client.from('potreros').upsert(fallbackRow as any).select('*').single();
+    data = retryResult.data;
+    error = retryResult.error;
+  }
+
+  if (error) {
+    throw new Error(`${error.message} (${error.details || error.hint || 'No details'})`);
+  }
   return mapPotrero(data as PotreroRow);
 }
 
 export async function deletePotrero(id: string) {
   const client = requireSupabase();
   const { error } = await client.from('potreros').delete().eq('id', id);
-  if (error) throw error;
+  if (error) {
+    throw new Error(`${error.message} (${error.details || 'No details'})`);
+  }
 }

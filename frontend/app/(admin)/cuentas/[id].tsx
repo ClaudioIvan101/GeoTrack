@@ -126,7 +126,7 @@ export default function CuentaDetalleScreen() {
 
           <Text style={styles.groupLabel}>Rol</Text>
           <View style={styles.segmentRow}>
-            <Segment label="Dueno" selected={role === 'dueno'} onPress={() => setRole('dueno')} />
+            <Segment label="Dueño" selected={role === 'dueno'} onPress={() => setRole('dueno')} />
             <Segment label="Superadmin" selected={role === 'superadmin'} onPress={() => setRole('superadmin')} />
           </View>
 

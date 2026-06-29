@@ -41,7 +41,7 @@ export function DashboardScreen() {
         
         {/* Establecimiento Selector */}
         <View style={styles.headerRow}>
-          <Pressable style={styles.locationPill}>
+          <Pressable style={styles.locationPill} onPress={() => router.push('/select-establishment')}>
             <MapPin size={15} color="#7D491C" />
             <Text style={styles.locationText}>{selectedEstancia?.nombre || 'Estancia La Margarita'}</Text>
             <ChevronDown size={15} color="rgba(15, 15, 16, 0.4)" />

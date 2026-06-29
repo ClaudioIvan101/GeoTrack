@@ -83,7 +83,7 @@ export default function NuevaEstanciaScreen() {
             </View>
           </AdminCard>
 
-          <SectionHeader icon="account-tie-outline" title="Dueno asignado" />
+          <SectionHeader icon="account-tie-outline" title="Dueño asignado" />
           <AdminCard>
             <View style={styles.ownerList}>
               {duenos.map((account) => {
@@ -99,7 +99,7 @@ export default function NuevaEstanciaScreen() {
                   </Pressable>
                 );
               })}
-              {duenos.length === 0 ? <Text style={styles.emptyText}>No hay duenios reales cargados todavia.</Text> : null}
+              {duenos.length === 0 ? <Text style={styles.emptyText}>No hay dueños reales cargados todavía.</Text> : null}
             </View>
           </AdminCard>
 

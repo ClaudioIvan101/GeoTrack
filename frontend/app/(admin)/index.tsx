@@ -1,7 +1,8 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ComponentProps } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   AdminBadge,
@@ -25,8 +26,7 @@ export default function AdminIndex() {
   const dashboard = useAdminDashboard(tenantId);
   const estancias = useAdminEstancias(tenantId);
   const summary = dashboard.data;
-
-
+  const insets = useSafeAreaInsets();
 
   return (
     <AdminPage>
@@ -38,7 +38,7 @@ export default function AdminIndex() {
         />
       </View>
 
-      <AdminScroll bottom={130}>
+      <AdminScroll bottom={130 + insets.bottom}>
 
 
         {dashboard.loading ? (
@@ -64,7 +64,7 @@ export default function AdminIndex() {
         <SectionHeader icon="view-dashboard-outline" title="Acciones rapidas" />
         <View style={styles.quickGrid}>
           <QuickAction icon="account-multiple-outline" title="Cuentas" text="Usuarios, roles y accesos" onPress={() => router.push('/(admin)/cuentas' as any)} />
-          <QuickAction icon="map-marker-radius-outline" title="Estancias" text="Campos, duenos y estado" onPress={() => router.push('/(admin)/estancias' as any)} />
+          <QuickAction icon="map-marker-radius-outline" title="Estancias" text="Campos, dueños y estado" onPress={() => router.push('/(admin)/estancias' as any)} />
           <QuickAction icon="account-plus-outline" title="Crear cuenta" text="Cuenta pendiente segura" onPress={() => router.push('/(admin)/alta-cliente' as any)} />
           <QuickAction icon="vector-polygon" title="Perimetro" text="Trazar limite fijo" onPress={() => router.push('/(admin)/trazar-potrero' as any)} />
         </View>
@@ -95,9 +95,9 @@ export default function AdminIndex() {
         ))}
       </AdminScroll>
 
-      <View style={styles.bottomNav}>
+      <View style={[styles.bottomNav, { paddingBottom: insets.bottom + 6, height: 68 + insets.bottom }]}>
         <NavItem icon="account-group-outline" label="Cuentas" onPress={() => router.push('/(admin)/cuentas' as any)} />
-        <NavItem icon="shield-crown-outline" label="Consola" active onPress={() => {}} />
+        <NavItem icon="shield-crown-outline" label="Panel" active onPress={() => {}} />
         <NavItem icon="barn" label="Estancias" onPress={() => router.push('/(admin)/estancias' as any)} />
         <NavItem icon="account-circle-outline" label="Perfil" onPress={() => router.push('/(admin)/perfil' as any)} />
       </View>
@@ -129,7 +129,7 @@ function StatusRow({ label, value, tone, last }: { label: string; value: string;
 function NavItem({ icon, label, active, danger, onPress }: { icon: ComponentProps<typeof MaterialCommunityIcons>['name']; label: string; active?: boolean; danger?: boolean; onPress: () => void }) {
   return (
     <Pressable style={[styles.navItem, active && styles.navItemActive]} onPress={onPress}>
-      <MaterialCommunityIcons name={icon} size={20} color={danger ? colors.alert : active ? colors.primary : adminTheme.sub} />
+      <MaterialCommunityIcons name={icon} size={20} color={danger ? colors.alert : active ? '#FFFFFF' : 'rgba(255,255,255,0.45)'} />
       <Text style={[styles.navLabel, active && styles.navLabelActive, danger && styles.navLabelDanger]}>{label}</Text>
     </Pressable>
   );
@@ -158,10 +158,26 @@ const styles = StyleSheet.create({
   estanciaBody: { flex: 1 },
   estanciaName: { color: adminTheme.ink, fontSize: 14, fontWeight: '900' },
   estanciaMeta: { color: adminTheme.sub, fontSize: 12, fontWeight: '700', marginTop: 3 },
-  bottomNav: { alignItems: 'center', backgroundColor: '#FFFFFF', borderColor: adminTheme.border, borderRadius: 26, borderWidth: 1, bottom: 16, flexDirection: 'row', justifyContent: 'space-between', left: 16, padding: spacing.sm, position: 'absolute', right: 16, elevation: 4 },
+  bottomNav: {
+    alignItems: 'center',
+    backgroundColor: '#3B1E0A',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.sm,
+    paddingTop: 6,
+    paddingBottom: 8,
+    height: 60,
+    borderTopWidth: 1,
+    borderTopColor: '#5A3214',
+    elevation: 16,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+  },
   navItem: { alignItems: 'center', borderRadius: 18, flex: 1, paddingVertical: spacing.sm },
-  navItemActive: { backgroundColor: adminTheme.primarySoft },
-  navLabel: { color: adminTheme.sub, fontSize: 10, fontWeight: '800', marginTop: 4 },
-  navLabelActive: { color: colors.primary },
+  navItemActive: { },
+  navLabel: { color: 'rgba(255,255,255,0.40)', fontSize: 10, fontWeight: '800', marginTop: 4 },
+  navLabelActive: { color: '#FFFFFF' },
   navLabelDanger: { color: colors.alert },
 });

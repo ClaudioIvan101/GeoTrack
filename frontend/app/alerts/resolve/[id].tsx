@@ -21,7 +21,7 @@ export default function ResolveAlertScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { alerts, animals, resolveAlert, session } = useAppState();
 
-  const alertItem = useMemo(() => alerts.find((a) => a.id === id), [alerts, id]);
+  const alertItem = useMemo(() => alerts.find((a) => String(a.id) === id), [alerts, id]);
   const animal = useMemo(() => {
     if (!alertItem) return null;
     return animals.find((a) => a.caravana === alertItem.animalId || a.id === alertItem.animalId);
@@ -33,19 +33,8 @@ export default function ResolveAlertScreen() {
   const [successVisible, setSuccessVisible] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
-  if (!alertItem) {
-    return (
-      <View style={styles.center}>
-        <Text style={styles.missingTitle}>Alerta no encontrada</Text>
-        <Pressable style={styles.btnBack} onPress={() => router.back()}>
-          <Text style={styles.btnBackText}>Volver</Text>
-        </Pressable>
-      </View>
-    );
-  }
-
   const handleConfirmResolve = async () => {
-    if (!motive) return;
+    if (!motive || !alertItem) return;
     setIsSaving(true);
     try {
       const selectedOption = RESOLUTION_OPTIONS.find((opt) => opt.id === motive);
@@ -64,7 +53,6 @@ export default function ResolveAlertScreen() {
 
   const handleSuccessClose = () => {
     setSuccessVisible(false);
-    // Volver al listado principal de alertas
     router.replace('/(tabs)/alerts');
   };
 
@@ -74,7 +62,6 @@ export default function ResolveAlertScreen() {
     <View style={styles.container}>
       <Stack.Screen options={{ headerShown: false }} />
 
-      {/* Cabecera */}
       <View style={styles.header}>
         <Pressable onPress={() => router.back()} style={styles.headerBtn}>
           <Text style={styles.cancelText}>Cancelar</Text>
@@ -83,107 +70,111 @@ export default function ResolveAlertScreen() {
         <View style={styles.headerSpacer} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Ficha contextual */}
-        <View style={styles.animalCard}>
-          <View style={styles.animalIconWrapper}>
-            <MaterialCommunityIcons name="cow" size={32} color="#7D491C" />
-          </View>
-          <View style={styles.animalInfo}>
-            <View style={styles.badgeRow}>
-              <View style={styles.caravanaBadge}>
-                <Text style={styles.caravanaText}>{alertItem.animalId}</Text>
+      {!alertItem ? (
+        <View style={styles.center}>
+          <Text style={styles.missingTitle}>Alerta no encontrada</Text>
+          <Pressable style={styles.btnBack} onPress={() => router.back()}>
+            <Text style={styles.btnBackText}>Volver</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <>
+          <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+            <View style={styles.animalCard}>
+              <View style={styles.animalIconWrapper}>
+                <MaterialCommunityIcons name="cow" size={32} color="#7D491C" />
               </View>
-              <Text style={styles.haText}>{alertItem.timestamp}</Text>
+              <View style={styles.animalInfo}>
+                <View style={styles.badgeRow}>
+                  <View style={styles.caravanaBadge}>
+                    <Text style={styles.caravanaText}>{alertItem.animalId}</Text>
+                  </View>
+                  <Text style={styles.haText}>{alertItem.timestamp}</Text>
+                </View>
+                <Text style={styles.animalName}>{animal ? animal.nombre : 'Collar / Sensor'}</Text>
+                <Text style={styles.animalMeta} numberOfLines={1}>
+                  {alertItem.message}
+                </Text>
+              </View>
             </View>
-            <Text style={styles.animalName}>{animal ? animal.nombre : 'Collar / Sensor'}</Text>
-            <Text style={styles.animalMeta} numberOfLines={1}>
-              {alertItem.message}
-            </Text>
+
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Motivo de Resolución</Text>
+              <Text style={styles.sectionDesc}>Selecciona la acción realizada para mitigar esta alerta.</Text>
+              
+              <View style={styles.grid}>
+                {RESOLUTION_OPTIONS.map((item) => {
+                  const isSelected = motive === item.id;
+                  return (
+                    <Pressable
+                      key={item.id}
+                      onPress={() => setMotive(item.id)}
+                      style={[
+                        styles.gridItem,
+                        isSelected && { borderColor: '#7D491C', borderWidth: 2, backgroundColor: item.bg },
+                      ]}
+                    >
+                      <MaterialCommunityIcons
+                        name={item.icon as any}
+                        size={28}
+                        color={isSelected ? '#7D491C' : 'rgba(15, 15, 16, 0.4)'}
+                      />
+                      <Text style={[styles.gridLabel, isSelected && { fontWeight: '700', color: '#7D491C' }]}>
+                        {item.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            <View style={styles.detailsCard}>
+              <View style={styles.fieldGroup}>
+                <Text style={styles.fieldLabel}>Responsable / Operador</Text>
+                <TextInput
+                  style={styles.textInput}
+                  placeholder="Nombre del responsable"
+                  value={operator}
+                  onChangeText={setOperator}
+                />
+              </View>
+
+              <View style={styles.fieldGroup}>
+                <Text style={styles.fieldLabel}>Notas y Observaciones</Text>
+                <TextInput
+                  style={[styles.textInput, styles.textArea]}
+                  multiline
+                  numberOfLines={4}
+                  placeholder="Describe lo observado o detalles del tratamiento veterinario realizado..."
+                  value={notes}
+                  onChangeText={setNotes}
+                />
+              </View>
+            </View>
+          </ScrollView>
+
+          <View style={[styles.bottomBar, { paddingBottom: insets.bottom > 0 ? insets.bottom : 16 }]}>
+            <Pressable
+              onPress={handleConfirmResolve}
+              disabled={!isFormValid || isSaving}
+              style={[
+                styles.confirmBtn,
+                !isFormValid && styles.confirmBtnDisabled,
+              ]}
+            >
+              {isSaving ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <>
+                  <MaterialCommunityIcons name="checkbox-marked-circle-outline" size={20} color="#FFFFFF" style={{ marginRight: 6 }} />
+                  <Text style={styles.confirmBtnText}>Resolver Alerta Definitivamente</Text>
+                </>
+              )}
+            </Pressable>
           </View>
-        </View>
+        </>
+      )}
 
-        {/* Motivo de resolución */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Motivo de Resolución</Text>
-          <Text style={styles.sectionDesc}>Selecciona la acción realizada para mitigar esta alerta.</Text>
-          
-          <View style={styles.grid}>
-            {RESOLUTION_OPTIONS.map((item) => {
-              const isSelected = motive === item.id;
-              return (
-                <Pressable
-                  key={item.id}
-                  onPress={() => setMotive(item.id)}
-                  style={[
-                    styles.gridItem,
-                    isSelected && { borderColor: '#7D491C', borderWidth: 2, backgroundColor: item.bg },
-                  ]}
-                >
-                  <MaterialCommunityIcons
-                    name={item.icon as any}
-                    size={28}
-                    color={isSelected ? '#7D491C' : 'rgba(15, 15, 16, 0.4)'}
-                  />
-                  <Text style={[styles.gridLabel, isSelected && { fontWeight: '700', color: '#7D491C' }]}>
-                    {item.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
-        {/* Detalles del Formulario */}
-        <View style={styles.detailsCard}>
-          {/* Responsable */}
-          <View style={styles.fieldGroup}>
-            <Text style={styles.fieldLabel}>Responsable / Operador</Text>
-            <TextInput
-              style={styles.textInput}
-              placeholder="Nombre del responsable"
-              value={operator}
-              onChangeText={setOperator}
-            />
-          </View>
-
-          {/* Notas */}
-          <View style={styles.fieldGroup}>
-            <Text style={styles.fieldLabel}>Notas y Observaciones</Text>
-            <TextInput
-              style={[styles.textInput, styles.textArea]}
-              multiline
-              numberOfLines={4}
-              placeholder="Describe lo observado o detalles del tratamiento veterinario realizado..."
-              value={notes}
-              onChangeText={setNotes}
-            />
-          </View>
-        </View>
-      </ScrollView>
-
-      {/* Botón Flotante de Envío */}
-      <View style={[styles.bottomBar, { paddingBottom: insets.bottom > 0 ? insets.bottom : 16 }]}>
-        <Pressable
-          onPress={handleConfirmResolve}
-          disabled={!isFormValid || isSaving}
-          style={[
-            styles.confirmBtn,
-            !isFormValid && styles.confirmBtnDisabled,
-          ]}
-        >
-          {isSaving ? (
-            <ActivityIndicator size="small" color="#FFFFFF" />
-          ) : (
-            <>
-              <MaterialCommunityIcons name="checkbox-marked-circle-outline" size={20} color="#FFFFFF" style={{ marginRight: 6 }} />
-              <Text style={styles.confirmBtnText}>Resolver Alerta Definitivamente</Text>
-            </>
-          )}
-        </Pressable>
-      </View>
-
-      {/* Modal de Éxito y Archivación */}
       <ConfirmModal
         visible={successVisible}
         title="¡Alerta Resuelta!"

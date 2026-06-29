@@ -84,7 +84,7 @@ export default function EstanciaDetalleScreen() {
       await assignAccountToEstancia(tenantId, accountId, estancia.id, 'dueno');
       await Promise.all([estanciaState.reload(), accountsState.reload()]);
     } catch (err) {
-      Alert.alert('No se pudo asignar dueno', err instanceof Error ? err.message : 'Revisa Supabase.');
+      Alert.alert('No se pudo asignar dueño', err instanceof Error ? err.message : 'Revisa Supabase.');
     }
   }
 
@@ -117,7 +117,7 @@ export default function EstanciaDetalleScreen() {
           </View>
           <View style={styles.heroBody}>
             <Text style={styles.heroTitle}>{name}</Text>
-            <Text style={styles.heroSub}>{locality}, {province} · Dueno: {estancia.ownerName ?? 'Sin asignar'}</Text>
+            <Text style={styles.heroSub}>{locality}, {province} · Dueño: {estancia.ownerName ?? 'Sin asignar'}</Text>
           </View>
           <AdminBadge label={statusLabel(status)} tone={toneForStatus(status)} />
         </AdminCard>
@@ -145,7 +145,7 @@ export default function EstanciaDetalleScreen() {
 
         <SectionHeader
           icon="account-tie-outline"
-          title="Dueno"
+          title="Dueño"
           action={
             <Pressable style={styles.linkButton} onPress={() => setSelectorOpen(true)}>
               <MaterialCommunityIcons name="swap-horizontal" size={16} color={colors.primary} />
@@ -157,7 +157,7 @@ export default function EstanciaDetalleScreen() {
           <View style={styles.ownerRow}>
             <MaterialCommunityIcons name="account-outline" size={20} color={colors.primary} />
             <View style={styles.ownerBody}>
-              <Text style={styles.ownerName}>{duenos.find((item) => item.id === ownerId)?.nombre ?? estancia.ownerName ?? 'Sin dueno'}</Text>
+              <Text style={styles.ownerName}>{duenos.find((item) => item.id === ownerId)?.nombre ?? estancia.ownerName ?? 'Sin dueño'}</Text>
               <Text style={styles.ownerMeta}>Cuenta principal del establecimiento</Text>
             </View>
           </View>
@@ -170,7 +170,7 @@ export default function EstanciaDetalleScreen() {
             <Text style={[styles.perimeterTitle, !estancia.perimetroBloqueado && styles.perimeterTitleWarning]}>
               {estancia.perimetroBloqueado ? 'Perimetro trazado' : 'Perimetro pendiente'}
             </Text>
-            <Text style={styles.perimeterText}>Limite fijo del establecimiento. El dueno no puede editarlo.</Text>
+            <Text style={styles.perimeterText}>Limite fijo del establecimiento. El dueño no puede editarlo.</Text>
           </View>
           <MaterialCommunityIcons name="chevron-right" size={22} color={adminTheme.sub} />
         </Pressable>
@@ -198,7 +198,7 @@ export default function EstanciaDetalleScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Cambiar dueno</Text>
+              <Text style={styles.modalTitle}>Cambiar dueño</Text>
               <Pressable onPress={() => setSelectorOpen(false)}>
                 <MaterialCommunityIcons name="close" size={22} color={adminTheme.sub} />
               </Pressable>

@@ -11,7 +11,7 @@ import {
   Animated,
   Alert,
 } from 'react-native';
-import { Stack, router } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { colors, radius, shadow, spacing } from '@/constants/colors';
@@ -20,6 +20,7 @@ import { useAppState } from '@/state/AppContext';
 import { useCowSimulation } from '@/features/cow-simulation';
 import { supabase } from '@/lib/supabase';
 import { getJsonStorage } from '@/lib/storage';
+import { forceSupabasePerimeterExit } from '@/features/ganado/ganado.service';
 
 const Maps = Platform.OS === 'web' ? null : require('react-native-maps');
 const MapView = Maps?.default;
@@ -42,18 +43,6 @@ const estadoLabel = (estado: MapAnimal['estado']) => {
   if (estado === 'bateria') return 'Batería baja';
   if (estado === 'sin_senal') return 'Sin señal';
   return 'Estable';
-};
-
-const getAnimalCode = (animal: MapAnimal & { categoria?: string }) => {
-  const catCode =
-    animal.categoria === 'Toro' ? 'T' :
-    animal.categoria === 'Vaca' ? 'V' :
-    animal.categoria === 'Vaquillona' ? 'VQ' :
-    animal.categoria === 'Ternero' ? 'TE' :
-    animal.categoria === 'Novillo' ? 'N' : 'A';
-  
-  const numPart = animal.nombre.match(/\d+/)?.[0] || animal.id.substring(animal.id.length - 2);
-  return `${catCode}${numPart}`;
 };
 
 const getCentroid = (points: { latitude: number; longitude: number }[]) => {
@@ -111,8 +100,15 @@ function PulsingAura({ color }: { color: string }) {
 const CATEGORIES = ['Toro', 'Vaca', 'Vaquillona', 'Ternero', 'Novillo'];
 
 export default function MapScreen() {
-  const { animales, potreros, criticalAlert } = useMapData();
-  const { animals: stateAnimals } = useAppState();
+  const { animales: rawAnimales, potreros: rawPotreros, criticalAlert } = useMapData();
+  const { animals: rawStateAnimals, session } = useAppState();
+
+  const animales = Array.isArray(rawAnimales) ? rawAnimales : [];
+  const potreros = Array.isArray(rawPotreros) ? rawPotreros : [];
+  const stateAnimals = Array.isArray(rawStateAnimals) ? rawStateAnimals : [];
+
+  const params = useLocalSearchParams<{ animalId?: string }>();
+  const focusIdRef = useRef(params.animalId || null);
 
   const [selectedAnimal, setSelectedAnimal] = useState<(MapAnimal & { categoria: string; raza: string }) | null>(null);
   const [selectedPotrero, setSelectedPotrero] = useState<MapPotrero | null>(null);
@@ -154,38 +150,7 @@ export default function MapScreen() {
     return [];
   }, [potreros, mainPerimeter]);
 
-  const {
-    simulatedAnimals,
-    forceEscape,
-  } = useCowSimulation({
-    animals: matchedAnimales,
-    potreros: simulationPotreros,
-    enabled: simulationEnabled,
-  });
-
-  const displayAnimales = useMemo(() => {
-    if (simulationEnabled) {
-      return simulatedAnimals.map(sa => {
-        const dbAnimal = stateAnimals.find(
-          (a) => a.caravana === sa.caravana || a.id === sa.id
-        );
-        return {
-          id: sa.id,
-          nombre: sa.nombre,
-          caravana: sa.caravana,
-          estado: sa.estado,
-          bateria: sa.bateria,
-          potrero: sa.potrero,
-          ultimaLectura: sa.ultimaLectura,
-          coordenadas: sa.coordenadas,
-          color: sa.estado === 'alerta' ? colors.alert : colors.success,
-          categoria: dbAnimal?.categoria || 'Vaca',
-          raza: dbAnimal?.raza || 'Hereford',
-        };
-      });
-    }
-    return filteredAnimales;
-  }, [simulationEnabled, simulatedAnimals, filteredAnimales, stateAnimals]);
+  // useCowSimulation y displayAnimales se movieron después de filteredAnimales para evitar errores de declaración temporal.
 
   const mapRef = useRef<any>(null);
 
@@ -195,6 +160,7 @@ export default function MapScreen() {
         const est = await getJsonStorage<any>('geotrack/selectedEstablishment');
         if (!est?.id) return;
 
+        if (!supabase) return;
         const { data, error } = await supabase
           .from('estancia_perimeters')
           .select('*')
@@ -247,17 +213,46 @@ export default function MapScreen() {
 
   // Vinculación de datos de mapa con la base de datos de inventario
   const matchedAnimales = useMemo(() => {
-    return animales.map((animal) => {
-      const dbAnimal = stateAnimals.find(
-        (sa) => sa.caravana === animal.caravana || sa.id === String(animal.id)
+    let defaultCoords = { latitude: -27.45, longitude: -58.98 };
+    if (mainPerimeter && mainPerimeter.length > 0) {
+      const lats = mainPerimeter.map((v) => v.latitude);
+      const lngs = mainPerimeter.map((v) => v.longitude);
+      const avgLat = lats.reduce((a, b) => a + b, 0) / lats.length;
+      const avgLng = lngs.reduce((a, b) => a + b, 0) / lngs.length;
+      defaultCoords = { latitude: avgLat, longitude: avgLng };
+    }
+
+    return stateAnimals.map((dbAnimal, index) => {
+      const realAnimal = animales.find(
+        (ba) => ba.caravana === dbAnimal.caravana || ba.id === dbAnimal.id
       );
+
+      // Distribuir levemente las posiciones iniciales si no tienen coordenadas reales
+      const step = 0.0003;
+      const cols = Math.ceil(Math.sqrt(stateAnimals.length));
+      const col = index % cols;
+      const row = Math.floor(index / cols);
+      const offsetLat = realAnimal ? 0 : (row - (cols - 1) / 2) * step;
+      const offsetLng = realAnimal ? 0 : (col - (cols - 1) / 2) * step;
+
+      const estado = (realAnimal?.estado || dbAnimal.estado || 'ok') as 'ok' | 'alerta' | 'bateria' | 'sin_senal';
       return {
-        ...animal,
-        categoria: dbAnimal?.categoria || 'Vaca',
-        raza: dbAnimal?.raza || 'Hereford',
+        id: dbAnimal.id,
+        nombre: dbAnimal.nombre || `Animal ${dbAnimal.id}`,
+        caravana: dbAnimal.caravana,
+        categoria: dbAnimal.categoria,
+        raza: dbAnimal.raza || 'Hereford',
+        estado,
+        bateria: realAnimal?.bateria ?? dbAnimal.bateria ?? 85,
+        potrero: realAnimal?.potrero || dbAnimal.lote || null,
+        color: realAnimal?.color || (estado === 'alerta' ? colors.alert : '#1B5E20'),
+        coordenadas: realAnimal?.coordenadas || {
+          latitude: defaultCoords.latitude + offsetLat,
+          longitude: defaultCoords.longitude + offsetLng,
+        },
       };
     });
-  }, [animales, stateAnimals]);
+  }, [animales, stateAnimals, mainPerimeter]);
 
   // Lógica de filtrado de animales
   const filteredAnimales = useMemo(() => {
@@ -286,6 +281,57 @@ export default function MapScreen() {
       return true;
     });
   }, [matchedAnimales, appliedCategories, appliedPotreros, appliedEstados, appliedOnlyAlerts, showAnimales]);
+
+  const {
+    simulatedAnimals,
+    forceEscape,
+  } = useCowSimulation({
+    animals: matchedAnimales,
+    potreros: simulationPotreros,
+    enabled: simulationEnabled,
+  });
+
+  const displayAnimales = useMemo(() => {
+    if (simulationEnabled) {
+      return simulatedAnimals.map(sa => {
+        const dbAnimal = stateAnimals.find(
+          (a) => a.caravana === sa.caravana || a.id === sa.id
+        );
+        return {
+          id: sa.id,
+          nombre: sa.nombre,
+          caravana: sa.caravana,
+          estado: sa.estado,
+          bateria: sa.bateria,
+          potrero: sa.potrero,
+          ultimaLectura: sa.ultimaLectura,
+          coordenadas: sa.coordenadas,
+          color: sa.estado === 'alerta' ? colors.alert : colors.success,
+          categoria: dbAnimal?.categoria || 'Vaca',
+          raza: dbAnimal?.raza || 'Hereford',
+        };
+      });
+    }
+    return filteredAnimales;
+  }, [simulationEnabled, simulatedAnimals, filteredAnimales, stateAnimals]);
+
+  useEffect(() => {
+    if (!focusIdRef.current || displayAnimales.length === 0) return;
+    const match = displayAnimales.find((a) => a.id === focusIdRef.current || a.caravana === focusIdRef.current);
+    if (match) {
+      setSelectedAnimal(match);
+      focusIdRef.current = null;
+      setTimeout(() => {
+        if (mapRef.current) {
+          mapRef.current.animateToRegion({
+            ...match.coordenadas,
+            latitudeDelta: 0.008,
+            longitudeDelta: 0.008,
+          }, 600);
+        }
+      }, 500);
+    }
+  }, [displayAnimales]);
 
   // Contador de filtros activos
   const activeFiltersCount = useMemo(() => {
@@ -360,6 +406,20 @@ export default function MapScreen() {
       latitudeDelta: 0.006,
       longitudeDelta: 0.006,
     }, 1000);
+  };
+
+  const handleForceEscape = async () => {
+    const potrero = simulationPotreros[0];
+    const target = displayAnimales.find((a) => a.estado === 'ok');
+    if (!potrero || !target) {
+      forceEscape();
+      return;
+    }
+    forceEscape();
+    try {
+      await forceSupabasePerimeterExit({ session, animal: target, perimeter: potrero });
+    } catch {
+    }
   };
 
   const handleResolveAlert = (animalName: string) => {
@@ -574,18 +634,15 @@ export default function MapScreen() {
                       style={[
                         styles.markerContainer,
                         {
-                          borderColor: animal.color,
-                          backgroundColor: isSelected ? '#101612' : '#F8F4E9',
+                          backgroundColor: animal.color,
+                          borderColor: isSelected ? '#FFFFFF' : 'rgba(255,255,255,0.8)',
                           borderWidth: isSelected ? 3 : 2,
-                          transform: [{ scale: isSelected ? 1.15 : 1.0 }],
+                          width: isSelected ? 18 : 14,
+                          height: isSelected ? 18 : 14,
+                          borderRadius: isSelected ? 9 : 7,
                         },
                       ]}
-                    >
-                      <MaterialCommunityIcons name="cow" size={10} color={animal.color} style={styles.markerCowIcon} />
-                      <Text style={[styles.markerText, { color: isSelected ? '#FFFFFF' : '#101612' }]}>
-                        {getAnimalCode(animal)}
-                      </Text>
-                    </View>
+                    />
                   </View>
                 </Marker>
               );
@@ -623,7 +680,7 @@ export default function MapScreen() {
               <MaterialCommunityIcons name="alert-circle-outline" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
               <Text style={styles.simulationBannerText}>Simulación Activa (Local)</Text>
             </View>
-            <Pressable style={styles.escapeBtn} onPress={forceEscape}>
+            <Pressable style={styles.escapeBtn} onPress={handleForceEscape}>
               <Text style={styles.escapeBtnText}>Forzar Escape</Text>
             </Pressable>
           </View>
@@ -737,7 +794,12 @@ export default function MapScreen() {
                   <Text style={styles.actionBtnText}>Centrar</Text>
                 </Pressable>
 
-                <Pressable style={styles.actionBtnSecondary} onPress={() => handleViewHistory(selectedAnimal.nombre)}>
+                <Pressable style={styles.actionBtnSecondary} onPress={() => router.push(`/inventory/${selectedAnimal.id}` as any)}>
+                  <MaterialCommunityIcons name="file-document-outline" size={14} color="#7D491C" />
+                  <Text style={styles.actionBtnText}>Ficha</Text>
+                </Pressable>
+
+                <Pressable style={styles.actionBtnSecondary} onPress={() => router.push(`/inventory/movements/${selectedAnimal.id}` as any)}>
                   <MaterialCommunityIcons name="history" size={14} color="#7D491C" />
                   <Text style={styles.actionBtnText}>Historial</Text>
                 </Pressable>
@@ -1199,13 +1261,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: 34,
     ...shadow.card,
-  },
-  markerCowIcon: {
-    marginBottom: -2,
-  },
-  markerText: {
-    fontSize: 9,
-    fontWeight: '900',
   },
   headerOverlay: {
     left: spacing.lg,

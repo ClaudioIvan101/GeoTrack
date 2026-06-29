@@ -387,7 +387,14 @@ export default function AnimalDetailScreen() {
                   label="Ver en el Mapa"
                   variant="outline"
                   icon="map-marker-outline"
-                  onPress={() => router.push('/map' as any)}
+                  onPress={() => router.push(`/map?animalId=${animal.id}` as any)}
+                  fullWidth
+                />
+                <Button
+                  label="Movimientos"
+                  variant="outline"
+                  icon="history"
+                  onPress={() => router.push(`/inventory/movements/${animal.id}` as any)}
                   fullWidth
                 />
                 <Button

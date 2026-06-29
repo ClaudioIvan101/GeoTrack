@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View, Pressable } from 'react-native';
+import { Platform, StyleSheet, Text, View, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   AdminCard,
@@ -19,6 +20,7 @@ export default function AdminPerfilScreen() {
   const router = useRouter();
   const { session, logout } = useAppState();
   const [logoutAlertVisible, setLogoutAlertVisible] = useState(false);
+  const insets = useSafeAreaInsets();
 
   // Calcula iniciales para el avatar
   const initials = session?.fullName
@@ -45,7 +47,7 @@ export default function AdminPerfilScreen() {
         onBack={() => router.back()}
       />
 
-      <AdminScroll bottom={100}>
+      <AdminScroll bottom={130 + insets.bottom}>
         <View style={styles.avatarSection}>
           <View style={styles.avatarCircle}>
             <Text style={styles.avatarText}>{initials}</Text>
@@ -58,8 +60,7 @@ export default function AdminPerfilScreen() {
         <AdminCard style={styles.detailsCard}>
           <DetailRow label="Nombre completo" value={session?.fullName || 'Axel Administrador'} icon="account-outline" />
           <DetailRow label="Correo electrónico" value={session?.email || 'admin@geotrack.com'} icon="email-outline" />
-          <DetailRow label="Rol asignado" value={session?.role === 'superadmin' ? 'Superadmin (Root)' : 'Dueno'} icon="shield-crown-outline" />
-          <DetailRow label="Tenant ID" value={session?.tenantId || 'Demo'} icon="key-outline" last />
+          <DetailRow label="Rol asignado" value={session?.role === 'superadmin' ? 'Superadmin (Root)' : 'Dueño'} icon="shield-crown-outline" last />
         </AdminCard>
 
         <SectionHeader icon="security" title="Acciones de sesión" />
@@ -76,9 +77,9 @@ export default function AdminPerfilScreen() {
       </AdminScroll>
 
       {/* Barra de navegación inferior */}
-      <View style={styles.bottomNav}>
+      <View style={[styles.bottomNav, { paddingBottom: insets.bottom + 6, height: 68 + insets.bottom }]}>
         <NavItem icon="account-group-outline" label="Cuentas" onPress={() => router.push('/(admin)/cuentas' as any)} />
-        <NavItem icon="shield-crown-outline" label="Consola" onPress={() => router.push('/(admin)/' as any)} />
+        <NavItem icon="shield-crown-outline" label="Panel" onPress={() => router.push('/(admin)/' as any)} />
         <NavItem icon="barn" label="Estancias" onPress={() => router.push('/(admin)/estancias' as any)} />
         <NavItem icon="account-circle-outline" label="Perfil" active onPress={() => {}} />
       </View>
@@ -122,7 +123,7 @@ function DetailRow({ label, value, icon, last }: { label: string; value: string;
 function NavItem({ icon, label, active, danger, onPress }: { icon: any; label: string; active?: boolean; danger?: boolean; onPress: () => void }) {
   return (
     <Pressable style={[styles.navItem, active && styles.navItemActive]} onPress={onPress}>
-      <MaterialCommunityIcons name={icon} size={20} color={danger ? colors.alert : active ? colors.primary : adminTheme.sub} />
+      <MaterialCommunityIcons name={icon} size={20} color={danger ? colors.alert : active ? '#FFFFFF' : 'rgba(255,255,255,0.45)'} />
       <Text style={[styles.navLabel, active && styles.navLabelActive, danger && styles.navLabelDanger]}>{label}</Text>
     </Pressable>
   );
@@ -230,18 +231,20 @@ const styles = StyleSheet.create({
   },
   bottomNav: {
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderColor: adminTheme.border,
-    borderRadius: 26,
-    borderWidth: 1,
-    bottom: 16,
+    backgroundColor: '#3B1E0A',
     flexDirection: 'row',
     justifyContent: 'space-between',
-    left: 16,
-    padding: spacing.sm,
-    position: 'absolute',
-    right: 16,
-    elevation: 4,
+    paddingHorizontal: spacing.sm,
+    paddingTop: 6,
+    paddingBottom: 8,
+    height: 60,
+    borderTopWidth: 1,
+    borderTopColor: '#5A3214',
+    elevation: 16,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
   },
   navItem: {
     alignItems: 'center',
@@ -249,17 +252,15 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: spacing.sm,
   },
-  navItemActive: {
-    backgroundColor: adminTheme.primarySoft,
-  },
+  navItemActive: { },
   navLabel: {
-    color: adminTheme.sub,
+    color: 'rgba(255,255,255,0.40)',
     fontSize: 10,
     fontWeight: '800',
     marginTop: 4,
   },
   navLabelActive: {
-    color: colors.primary,
+    color: '#FFFFFF',
   },
   navLabelDanger: {
     color: colors.alert,

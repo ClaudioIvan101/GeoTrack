@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
-import { StyleSheet, Text, View, Pressable, ScrollView, ActivityIndicator } from 'react-native';
+import { StyleSheet, Text, View, Pressable, ScrollView } from 'react-native';
 import { router, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft, Plus, MapPin, ChevronRight, AlertCircle, Eye } from 'lucide-react-native';
+import { ArrowLeft, Plus, MapPin, ChevronRight, AlertCircle } from 'lucide-react-native';
 import { colors, spacing, typography, shadow } from '@/constants/colors';
 import { Button } from '@/components/ui';
 import { useAppState } from '@/state/AppContext';
@@ -25,7 +25,7 @@ function calculatePolygonArea(vertices: { latitude: number; longitude: number }[
 export default function GeofencesListScreen() {
   const insets = useSafeAreaInsets();
   const { perimeters, animals, alerts } = useAppState();
-  const { potreros: apiPotreros, animales: apiMapAnimals } = useMapData();
+  const { potreros: apiPotreros } = useMapData();
 
   // Combine Mock/API potreros with local draft perimeters
   const allPotreros = useMemo(() => {
@@ -112,7 +112,7 @@ export default function GeofencesListScreen() {
         <Pressable onPress={() => router.back()} style={styles.backBtnRound}>
           <ArrowLeft size={20} color="#000000" />
         </Pressable>
-        <Text style={styles.headerTitle}>Lista de Lotes</Text>
+        <Text style={styles.headerTitle}>Lista de Potreros</Text>
         <Pressable
           onPress={() => router.push('/geofences/new')}
           style={styles.addBtnRound}
@@ -128,9 +128,9 @@ export default function GeofencesListScreen() {
       >
         {/* Intro */}
         <View style={styles.introContainer}>
-          <Text style={styles.introTitle}>Tus Potreros y Lotes</Text>
+          <Text style={styles.introTitle}>Tus Potreros</Text>
           <Text style={styles.introSubtitle}>
-            Monitorea geocercas activas, áreas en hectáreas y animales asignados en tiempo real.
+            Monitorea potreros activos, áreas en hectáreas y animales asignados en tiempo real.
           </Text>
         </View>
 
@@ -138,12 +138,12 @@ export default function GeofencesListScreen() {
         {potreroStats.length === 0 ? (
           <View style={styles.emptyState}>
             <MapPin size={48} color="rgba(15, 15, 16, 0.2)" />
-            <Text style={styles.emptyTitle}>No hay lotes creados</Text>
+            <Text style={styles.emptyTitle}>No hay potreros creados</Text>
             <Text style={styles.emptySubtitle}>
-              Crea tu primer potrero para monitorear el ganado.
+              Registra tu primer potrero para monitorear el ganado.
             </Text>
             <Button
-              label="Crear Perímetro"
+              label="Registrar Potrero"
               onPress={() => router.push('/geofences/new')}
               style={{ marginTop: 16 }}
             />

@@ -18,7 +18,7 @@ export const UserProfileCard = () => {
       </View>
       <View>
         <Text style={styles.name}>{session?.fullName || 'Operador GeoTrack'}</Text>
-        <Text style={styles.role}>Dueno de estancia - La Margarita</Text>
+        <Text style={styles.role}>Dueño de estancia - La Margarita</Text>
       </View>
     </View>
   );

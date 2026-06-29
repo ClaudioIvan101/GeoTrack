@@ -1,9 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
 import type { Animal } from '@/features/rodeo/types/animal.types';
-import { MOCK_ANIMALES } from '@/mocks/estancia.mock';
 import type { AppAlert, AuthSession, LoginPayload, PerimeterDraft, RegisterPayload, ResolvedAlert } from '@/types/app.types';
 import { getJsonStorage, removeStorage, setJsonStorage } from '@/lib/storage';
-import { apiDelete, apiGet, apiPatch, apiPost } from '@/api/client';
+import {
+  closeSupabaseAlert,
+  createSupabaseAnimal,
+  deactivateSupabaseAnimal,
+  loadGanadoData,
+  markSupabaseAlertRead,
+  updateSupabaseAnimal,
+} from '@/features/ganado/ganado.service';
 
 export type Baja = {
   id: string;
@@ -31,17 +37,6 @@ const STORAGE_KEYS = {
   deletedAnimals: 'geotrack/deleted_animals',
 } as const;
 
-type BackendAlert = {
-  id: string;
-  tipo: 'salida_geocerca' | 'bateria_baja' | 'sin_senal' | 'sanitaria';
-  titulo: string;
-  mensaje: string;
-  estado: 'abierta' | 'reconocida' | 'cerrada';
-  timestamp: string;
-  animalId?: string;
-  animalCaravana?: string;
-};
-
 type AppContextValue = {
   hydrating: boolean;
   session: AuthSession | null;
@@ -66,41 +61,10 @@ type AppContextValue = {
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
 
-function mapAlertType(tipo: BackendAlert['tipo']): AppAlert['type'] {
-  if (tipo === 'salida_geocerca') return 'perimetro';
-  if (tipo === 'bateria_baja') return 'bateria';
-  if (tipo === 'sin_senal') return 'offline';
-  return 'veterinaria';
-}
-
-function mapBackendAlert(alert: BackendAlert): AppAlert {
-  return {
-    id: alert.id,
-    type: mapAlertType(alert.tipo),
-    title: alert.titulo,
-    animalId: alert.animalCaravana ?? alert.animalId ?? 'SISTEMA',
-    message: alert.mensaje,
-    timestamp: alert.timestamp,
-    read: alert.estado !== 'abierta',
-  };
-}
-
-function buildNoAnimalsAlert(): AppAlert {
-  return {
-    id: 'alert-empty-herd',
-    type: 'sin_animales',
-    title: 'Sin animales registrados',
-    animalId: 'SISTEMA',
-    message: 'Registra el primer animal para activar monitoreo y alertas operativas.',
-    timestamp: 'Ahora',
-    read: false,
-  };
-}
-
 export function AppProvider({ children }: PropsWithChildren) {
   const [hydrating, setHydrating] = useState(true);
   const [session, setSession] = useState<AuthSession | null>(null);
-  const [animals, setAnimals] = useState<Animal[]>(MOCK_ANIMALES);
+  const [animals, setAnimals] = useState<Animal[]>([]);
   const [alerts, setAlerts] = useState<AppAlert[]>([]);
   const [perimeters, setPerimeters] = useState<PerimeterDraft[]>([]);
   const [bajas, setBajas] = useState<Baja[]>([]);
@@ -109,23 +73,15 @@ export function AppProvider({ children }: PropsWithChildren) {
   const deletedAnimalIdsRef = useRef<string[]>([]);
 
   const refreshData = useCallback(async () => {
-    const [apiAnimals, apiAlerts] = await Promise.all([
-      apiGet<{ animales: Animal[] }>('/animales').catch(() => null),
-      apiGet<{ alertas: BackendAlert[] }>('/alertas').catch(() => null),
+    const data = await loadGanadoData(session);
+    const nextAnimals = data.inventoryAnimals.filter((animal) => !deletedAnimalIdsRef.current.includes(animal.id));
+    setAnimals(nextAnimals);
+    setAlerts(data.alerts);
+    await Promise.all([
+      setJsonStorage(STORAGE_KEYS.animals, nextAnimals),
+      setJsonStorage(STORAGE_KEYS.alerts, data.alerts),
     ]);
-
-    if (apiAnimals?.animales) {
-      const nextAnimals = apiAnimals.animales.filter((animal) => !deletedAnimalIdsRef.current.includes(animal.id));
-      setAnimals(nextAnimals);
-      await setJsonStorage(STORAGE_KEYS.animals, nextAnimals);
-    }
-
-    if (apiAlerts?.alertas) {
-      const mapped = apiAlerts.alertas.map(mapBackendAlert);
-      setAlerts(mapped);
-      await setJsonStorage(STORAGE_KEYS.alerts, mapped);
-    }
-  }, []);
+  }, [session]);
 
   useEffect(() => {
     deletedAnimalIdsRef.current = deletedAnimalIds;
@@ -177,23 +133,6 @@ export function AppProvider({ children }: PropsWithChildren) {
     };
   }, [refreshData]);
 
-  useEffect(() => {
-    setAlerts((prev) => {
-      if (animals.length === 0) {
-        const hasEmpty = prev.some((item) => item.type === 'sin_animales');
-        if (hasEmpty) return prev;
-        const next = [buildNoAnimalsAlert(), ...prev];
-        void setJsonStorage(STORAGE_KEYS.alerts, next);
-        return next;
-      }
-
-      const next = prev.filter((item) => item.type !== 'sin_animales');
-      if (next.length === prev.length) return prev;
-      void setJsonStorage(STORAGE_KEYS.alerts, next);
-      return next;
-    });
-  }, [animals.length]);
-
   const login = useCallback(async (sessionData: AuthSession) => {
     const nextSession: AuthSession = {
       ...sessionData,
@@ -232,47 +171,14 @@ export function AppProvider({ children }: PropsWithChildren) {
   }, []);
 
   const addAnimal = useCallback(async (animal: Animal) => {
-    const response = await apiPost<{ animal: Animal }>('/animales', {
-      nombre: animal.nombre,
-      caravana: animal.caravana,
-      categoria: animal.categoria,
-      raza: animal.raza,
-      peso_kg: animal.pesoKg,
-      dispositivo_id: animal.dispositivoId,
-    });
-
-    setAnimals((prev) => {
-      const next = [response.animal, ...prev.filter((item) => item.id !== response.animal.id)];
-      void setJsonStorage(STORAGE_KEYS.animals, next);
-      return next;
-    });
-  }, []);
+    await createSupabaseAnimal(session, animal);
+    await refreshData();
+  }, [refreshData, session]);
 
   const updateAnimal = useCallback(async (id: string, patch: Partial<Animal>) => {
-    const response = await apiPatch<{ animal: Animal }>(`/animales/${id}`, {
-      nombre: patch.nombre,
-      caravana: patch.caravana,
-      categoria: patch.categoria,
-      raza: patch.raza,
-      lote: patch.lote,
-      peso_kg: patch.pesoKg,
-      dispositivo_id: patch.dispositivoId,
-    }).catch(() => {
-      const currentAnimal = animals.find((item) => item.id === id);
-      return {
-        animal: {
-          ...currentAnimal,
-          ...patch,
-        } as Animal,
-      };
-    });
-
-    setAnimals((prev) => {
-      const next = prev.map((item) => (item.id === id ? { ...item, ...response.animal } : item));
-      void setJsonStorage(STORAGE_KEYS.animals, next);
-      return next;
-    });
-  }, [animals]);
+    await updateSupabaseAnimal(id, patch);
+    await refreshData();
+  }, [refreshData]);
 
   const deleteAnimal = useCallback(async (id: string, bajaDetails?: Omit<Baja, 'id' | 'animalId' | 'nombre' | 'caravana' | 'raza' | 'categoria' | 'lote' | 'collarId'>) => {
     const animalToDelete = animals.find((item) => item.id === id);
@@ -315,16 +221,15 @@ export function AppProvider({ children }: PropsWithChildren) {
       });
     }
 
-    await apiDelete(`/animales/${id}`).catch(() => null);
-  }, [animals]);
+    await deactivateSupabaseAnimal(id);
+    try {
+      await refreshData();
+    } catch {
+      // refreshData falló pero la baja ya se completó en Supabase y estado local
+    }
+  }, [animals, refreshData]);
 
   const addPerimeter = useCallback(async (perimeter: PerimeterDraft) => {
-    await apiPost('/potreros', {
-      nombre: perimeter.name,
-      descripcion: perimeter.lotType,
-      vertices: perimeter.vertices.map((point) => ({ lat: point.y, lng: point.x })),
-    });
-
     setPerimeters((prev) => {
       const next = [perimeter, ...prev];
       void setJsonStorage(STORAGE_KEYS.perimeters, next);
@@ -333,7 +238,7 @@ export function AppProvider({ children }: PropsWithChildren) {
   }, []);
 
   const markAllAlertsRead = useCallback(async () => {
-    await Promise.all(alerts.filter((alert) => !alert.read).map((alert) => apiPatch(`/alertas/${alert.id}/reconocer`, {})));
+    await Promise.all(alerts.filter((alert) => !alert.read).map((alert) => markSupabaseAlertRead(alert.id)));
     setAlerts((prev) => {
       const next = prev.map((alert) => ({ ...alert, read: true }));
       void setJsonStorage(STORAGE_KEYS.alerts, next);
@@ -342,7 +247,7 @@ export function AppProvider({ children }: PropsWithChildren) {
   }, [alerts]);
 
   const markAlertRead = useCallback(async (id: string) => {
-    await apiPatch(`/alertas/${id}/reconocer`, {});
+    await markSupabaseAlertRead(id);
     setAlerts((prev) => {
       const next = prev.map((alert) => (alert.id === id ? { ...alert, read: true } : alert));
       void setJsonStorage(STORAGE_KEYS.alerts, next);
@@ -354,7 +259,7 @@ export function AppProvider({ children }: PropsWithChildren) {
     const alertToResolve = alerts.find((a) => a.id === id);
     if (!alertToResolve) return;
 
-    await apiPatch(`/alertas/${id}/reconocer`, {}).catch(() => {});
+    await closeSupabaseAlert(id);
 
     setAlerts((prev) => {
       const next = prev.filter((a) => a.id !== id);

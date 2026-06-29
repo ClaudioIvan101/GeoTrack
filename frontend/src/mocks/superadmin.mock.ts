@@ -123,7 +123,7 @@ export const mockEstancias: MockEstancia[] = [
 ];
 
 export function getAccountName(accountId?: string) {
-  return mockAccounts.find((account) => account.id === accountId)?.nombre ?? 'Sin dueno asignado';
+  return mockAccounts.find((account) => account.id === accountId)?.nombre ?? 'Sin dueño asignado';
 }
 
 export function getEstanciaName(estanciaId: string) {

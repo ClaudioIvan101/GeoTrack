@@ -30,7 +30,7 @@ export default function ActiveAlertDetailScreen() {
   const { alerts, animals, markAlertRead } = useAppState();
   const { potreros: apiPotreros, animales: apiMapAnimals } = useMapData();
 
-  const alertItem = useMemo(() => alerts.find((a) => a.id === id), [alerts, id]);
+  const alertItem = useMemo(() => alerts.find((a) => String(a.id) === id), [alerts, id]);
   
   const animal = useMemo(() => {
     if (!alertItem) return null;
@@ -53,20 +53,10 @@ export default function ActiveAlertDetailScreen() {
 
   const [isReading, setIsReading] = useState(false);
 
-  if (!alertItem) {
-    return (
-      <View style={styles.center}>
-        <ShieldAlert size={48} color="#D32F2F" />
-        <Text style={styles.missingTitle}>Alerta no encontrada</Text>
-        <Text style={styles.missingDesc}>Es posible que ya haya sido resuelta o archivada.</Text>
-        <Button label="Volver al panel" onPress={() => router.back()} />
-      </View>
-    );
-  }
-
-  const cfg = TYPE_CONFIG[alertItem.type] || TYPE_CONFIG.offline;
+  const cfg = alertItem ? (TYPE_CONFIG[alertItem.type] || TYPE_CONFIG.offline) : TYPE_CONFIG.offline;
 
   const handleMarkAsRead = async () => {
+    if (!alertItem) return;
     setIsReading(true);
     try {
       await markAlertRead(alertItem.id);
@@ -79,8 +69,6 @@ export default function ActiveAlertDetailScreen() {
     }
   };
 
-
-  // Center coordinate for the map
   const mapCoords = useMemo(() => {
     if (mapAnimal?.coordenadas) {
       return mapAnimal.coordenadas;
@@ -88,8 +76,19 @@ export default function ActiveAlertDetailScreen() {
     if (matchedPotrero?.vertices && matchedPotrero.vertices.length > 0) {
       return matchedPotrero.vertices[0];
     }
-    return { latitude: -34.611, longitude: -58.381 }; // Default mock ranch coords
+    return { latitude: -34.611, longitude: -58.381 };
   }, [mapAnimal, matchedPotrero]);
+
+  if (!alertItem) {
+    return (
+      <View style={styles.center}>
+        <ShieldAlert size={48} color="#D32F2F" />
+        <Text style={styles.missingTitle}>Alerta no encontrada</Text>
+        <Text style={styles.missingDesc}>Es posible que ya haya sido resuelta o archivada.</Text>
+        <Button label="Volver al panel" onPress={() => router.back()} />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
@@ -228,7 +227,7 @@ export default function ActiveAlertDetailScreen() {
           {/* Primary Action Card: Rastrear en Mapa */}
           <Pressable
             style={[styles.primaryActionCard, { backgroundColor: '#7D491C' }]}
-            onPress={() => router.push('/map' as any)}
+            onPress={() => router.push(`/map?animalId=${alertItem.animalId}` as any)}
           >
             <Map size={20} color="#FFFFFF" style={{ marginRight: 8 }} />
             <Text style={styles.primaryActionCardText}>Rastrear en Mapa</Text>

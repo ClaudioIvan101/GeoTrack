@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GeoTrack · QR de Collares</title>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+  background: #f5f3f0;
+  color: #1a1a1a;
+  padding: 32px;
+}
+.header {
+  text-align: center;
+  margin-bottom: 32px;
+}
+.header h1 {
+  font-size: 28px;
+  font-weight: 900;
+  color: #3B1E0A;
+  letter-spacing: -0.5px;
+}
+.header p {
+  color: #6b5b4e;
+  font-size: 14px;
+  margin-top: 6px;
+}
+.header .badge {
+  display: inline-block;
+  background: #3B1E0A;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 14px;
+  border-radius: 99px;
+  margin-top: 8px;
+  letter-spacing: 0.5px;
+}
+.search-bar {
+  max-width: 400px;
+  margin: 0 auto 24px;
+  display: flex;
+  gap: 8px;
+}
+.search-bar input {
+  flex: 1;
+  height: 44px;
+  border: 1px solid rgba(59,30,10,0.15);
+  border-radius: 10px;
+  padding: 0 14px;
+  font-size: 14px;
+  outline: none;
+  background: #fff;
+}
+.search-bar input:focus {
+  border-color: #3B1E0A;
+}
+.search-bar button {
+  height: 44px;
+  padding: 0 18px;
+  border: none;
+  border-radius: 10px;
+  background: #3B1E0A;
+  color: #fff;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+.search-bar button:hover {
+  background: #5a2e14;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 20px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+.card {
+  background: #fff;
+  border-radius: 12px;
+  padding: 20px 16px 14px;
+  text-align: center;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  border: 2px solid transparent;
+  transition: border-color 0.15s, box-shadow 0.15s;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  cursor: pointer;
+}
+.card:hover {
+  border-color: rgba(59,30,10,0.2);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+.card.copied {
+  border-color: #166534;
+  box-shadow: 0 0 0 2px rgba(22,101,52,0.15);
+}
+.card canvas, .card img {
+  display: block;
+  margin: 0 auto;
+  width: 140px !important;
+  height: 140px !important;
+  pointer-events: none;
+}
+.card .label {
+  margin-top: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #3B1E0A;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  background: #f0ece7;
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 4px;
+  pointer-events: none;
+}
+.card .hint {
+  font-size: 9px;
+  color: #9a8a7a;
+  margin-top: 4px;
+  pointer-events: none;
+}
+.toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%) translateY(80px);
+  background: #166534;
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  padding: 12px 24px;
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+  opacity: 0;
+  transition: opacity 0.25s, transform 0.25s;
+  pointer-events: none;
+  z-index: 999;
+}
+.toast.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+.footer {
+  text-align: center;
+  margin-top: 40px;
+  font-size: 11px;
+  color: #9a8a7a;
+  border-top: 1px solid rgba(59,30,10,0.08);
+  padding-top: 20px;
+}
+@media print {
+  body { padding: 12px; background: #fff; }
+  .header { margin-bottom: 16px; }
+  .search-bar { display: none; }
+  .grid { gap: 10px; }
+  .card { padding: 10px; box-shadow: none; border: 1px solid #ddd; cursor: default; }
+  .card:hover { border-color: #ddd; }
+  .card canvas, .card img { width: 110px !important; height: 110px !important; }
+  .toast { display: none; }
+  .footer { margin-top: 16px; }
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>GeoTrack</h1>
+  <p>QR de identificación para collares LoRa · Escaneá al registrar un animal</p>
+  <span class="badge">Monitoreo Ganadero Inteligente</span>
+</div>
+
+<div class="search-bar">
+  <input type="text" id="searchInput" placeholder="Buscá un código (ej: YAL-005)..." />
+  <button onclick="handleSearch()">Ir</button>
+</div>
+
+<div class="grid" id="qrGrid"></div>
+<div class="toast" id="toast"></div>
+
+<div class="footer">
+  GeoTrack · Generado el <span id="dateSpan"></span> · Imprimí, recortá y colocá cada QR sobre el collar correspondiente.
+</div>
+
+<script>
+(function() {
+  const TOTAL = 48;
+  const grid = document.getElementById('qrGrid');
+  const toast = document.getElementById('toast');
+  const searchInput = document.getElementById('searchInput');
+  const now = new Date();
+  document.getElementById('dateSpan').textContent =
+    now.toLocaleDateString('es-AR', { year: 'numeric', month: 'long', day: 'numeric' });
+
+  let toastTimer = null;
+  window.showToast = function(msg) {
+    toast.textContent = msg;
+    toast.classList.add('visible');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('visible'), 2000);
+  };
+
+  window.handleSearch = function() {
+    const val = searchInput.value.trim().toUpperCase();
+    if (!val) return;
+    const code = val.startsWith('YAL-') ? val : 'YAL-' + val;
+    const card = document.querySelector(`.card[data-code="${code}"]`);
+    if (card) {
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      copyCode(code, card);
+    } else {
+      showToast('Código no encontrado: ' + code);
+    }
+  };
+
+  searchInput.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') window.handleSearch();
+  });
+
+  function copyCode(code, card) {
+    navigator.clipboard.writeText(JSON.stringify({ qr_token: code })).then(function() {
+      card.classList.add('copied');
+      showToast('✓ ' + code + ' copiado al portapapeles');
+      setTimeout(() => card.classList.remove('copied'), 1500);
+    }).catch(function() {
+      showToast('No se pudo copiar. Seleccioná el código manualmente.');
+    });
+  }
+
+  for (let i = 1; i <= TOTAL; i++) {
+    const code = 'YAL-' + String(i).padStart(3, '0');
+    const payload = JSON.stringify({ qr_token: code });
+
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.setAttribute('data-code', code);
+    card.title = 'Click para copiar ' + code;
+
+    const qrDiv = document.createElement('div');
+    qrDiv.id = 'qr-' + code;
+    card.appendChild(qrDiv);
+
+    const label = document.createElement('div');
+    label.className = 'label';
+    label.textContent = code;
+    card.appendChild(label);
+
+    const hint = document.createElement('div');
+    hint.className = 'hint';
+    hint.textContent = 'Collar LoRa · click para copiar';
+    card.appendChild(hint);
+
+    card.addEventListener('click', function() {
+      copyCode(code, card);
+    });
+
+    grid.appendChild(card);
+
+    new QRCode(qrDiv, {
+      text: payload,
+      width: 140,
+      height: 140,
+      colorDark: '#3B1E0A',
+      colorLight: '#ffffff',
+      correctLevel: QRCode.CorrectLevel.M,
+    });
+  }
+})();
+</script>
+</body>
+</html>

@@ -139,7 +139,7 @@ export default function SettingsScreen() {
               </View>
               <View>
                 <Text style={styles.rowTitle}>Potreros y Lotes</Text>
-                <Text style={styles.rowSubtitle}>Ver y administrar perímetros</Text>
+                <Text style={styles.rowSubtitle}>Ver y administrar potreros</Text>
               </View>
             </View>
             <ChevronRight size={18} color="rgba(15, 15, 16, 0.3)" />

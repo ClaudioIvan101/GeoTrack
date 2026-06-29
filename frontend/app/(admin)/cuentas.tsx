@@ -26,7 +26,7 @@ const FILTERS: Array<{ value: Filter; label: string }> = [
   { value: 'activo', label: 'Activas' },
   { value: 'pendiente', label: 'Pendientes' },
   { value: 'inactivo', label: 'Suspendidas' },
-  { value: 'dueno', label: 'Duenos' },
+  { value: 'dueno', label: 'Dueños' },
   { value: 'superadmin', label: 'Superadmin' },
 ];
 

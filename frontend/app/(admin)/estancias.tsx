@@ -97,7 +97,7 @@ export default function EstanciasScreen() {
 
               <View style={styles.ownerRow}>
                 <MaterialCommunityIcons name="account-outline" size={16} color={adminTheme.sub} />
-                <Text style={styles.ownerText}>Dueno: {estancia.ownerName ?? 'Sin asignar'}</Text>
+                <Text style={styles.ownerText}>Dueño: {estancia.ownerName ?? 'Sin asignar'}</Text>
               </View>
 
               <View style={styles.statRow}>

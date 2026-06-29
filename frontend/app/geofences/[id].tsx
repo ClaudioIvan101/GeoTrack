@@ -158,7 +158,7 @@ export default function GeofenceDetailScreen() {
         <Pressable onPress={() => router.back()} style={styles.backBtnRound}>
           <ArrowLeft size={20} color="#000000" />
         </Pressable>
-        <Text style={styles.headerTitle}>Detalle de Lote</Text>
+        <Text style={styles.headerTitle}>Detalle de Potrero</Text>
         <Pressable
           onPress={() => router.push(`/geofences/perimeter/${potrero.id}` as any)}
           style={styles.mapBtnRound}
@@ -178,7 +178,7 @@ export default function GeofenceDetailScreen() {
           <Text style={styles.bannerTitle}>{potrero.nombre}</Text>
           {potrero.isDraft && (
             <View style={styles.localBadge}>
-              <Text style={styles.localBadgeText}>Perímetro Local</Text>
+              <Text style={styles.localBadgeText}>Potrero Local</Text>
             </View>
           )}
         </View>
@@ -278,7 +278,7 @@ export default function GeofenceDetailScreen() {
 
         {/* Resumen Técnico */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Detalles del Perímetro</Text>
+          <Text style={styles.sectionTitle}>Detalles del Potrero</Text>
           <View style={styles.detailsCard}>
             <View style={styles.detailRow}>
               <Text style={styles.detailLabel}>Vértices Marcados</Text>
@@ -291,7 +291,7 @@ export default function GeofenceDetailScreen() {
             </View>
             <View style={styles.detailDivider} />
             <View style={styles.detailRow}>
-              <Text style={styles.detailLabel}>ID de Geocerca</Text>
+              <Text style={styles.detailLabel}>ID de Potrero</Text>
               <Text style={styles.detailValue}>{potrero.id}</Text>
             </View>
           </View>

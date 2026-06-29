@@ -23,7 +23,7 @@ export default function TrazarPotreroScreen() {
           </View>
           <View style={styles.infoBody}>
             <Text style={styles.infoTitle}>Editor por estancia</Text>
-            <Text style={styles.infoText}>El perimetro principal queda bloqueado para el dueno. Los potreros se dibujan como lotes internos.</Text>
+            <Text style={styles.infoText}>El perimetro principal queda bloqueado para el dueño. Los potreros se dibujan como lotes internos.</Text>
           </View>
         </AdminCard>
 

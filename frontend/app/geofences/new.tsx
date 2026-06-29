@@ -1,11 +1,17 @@
-import { useMemo, useState, type ComponentProps } from 'react';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useMemo, useState, useEffect, useRef, type ComponentProps } from 'react';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, ActivityIndicator } from 'react-native';
 import { Stack, router } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, radius, spacing, typography, shadow } from '@/constants/colors';
 import { Button, ConfirmModal } from '@/components/ui';
 import { useAppState } from '@/state/AppContext';
+import { getJsonStorage } from '@/lib/storage';
 import type { PerimeterVertex } from '@/types/app.types';
+
+// Servicios de geometria y base de datos
+import { loadEstanciaMap, savePotrero, DEFAULT_TENANT_ID } from '@/features/estancia-map/estanciaMap.service';
+import { fromGeoJsonPolygon, toGeoJsonPolygon, validatePotrero, getInitialRegion } from '@/features/estancia-map/geo';
+import type { LatLngPoint, Potrero } from '@/features/estancia-map/types';
 
 const Maps = Platform.OS === 'web' ? null : require('react-native-maps');
 const MapView = Maps?.default;
@@ -22,7 +28,7 @@ const LOT_TYPES: Array<{ label: string; icon: IconName; helper: string }> = [
   { label: 'Engorde', icon: 'scale-balance', helper: 'Carga' },
 ];
 
-const initialRegion = {
+const defaultInitialRegion = {
   latitude: -34.6037,
   longitude: -58.3816,
   latitudeDelta: 0.01,
@@ -48,21 +54,83 @@ function polygonArea(vertices: PerimeterVertex[]) {
 }
 
 function drawingStatus(vertices: number, hasName: boolean) {
-  if (vertices === 0) return { tone: 'empty' as const, label: 'Marca el primer punto', helper: 'Toca el mapa para iniciar el alambrado.' };
+  if (vertices === 0) return { tone: 'empty' as const, label: 'Marca el primer punto', helper: 'Toca el mapa dentro del limite de tu estancia para iniciar.' };
   if (vertices < 3) return { tone: 'draft' as const, label: `Faltan ${3 - vertices} punto${3 - vertices === 1 ? '' : 's'}`, helper: 'Necesitas al menos 3 vertices.' };
-  if (!hasName) return { tone: 'ready' as const, label: 'Perimetro listo', helper: 'Agrega un nombre para guardar.' };
-  return { tone: 'complete' as const, label: 'Listo para guardar', helper: 'Revisa el area y confirma.' };
+  if (!hasName) return { tone: 'ready' as const, label: 'Limites listos', helper: 'Agrega un nombre al potrero para guardar.' };
+  return { tone: 'complete' as const, label: 'Listo para registrar', helper: 'Revisa el area y confirma.' };
 }
 
 export default function NewGeofenceScreen() {
-  const { addPerimeter } = useAppState();
+  const { addPerimeter, session } = useAppState();
+  const mapRef = useRef<any>(null);
+
+  // States
   const [name, setName] = useState('');
   const [lotType, setLotType] = useState('Engorde');
   const [vertices, setVertices] = useState<PerimeterVertex[]>([]);
   const [error, setError] = useState('');
+  const [loadingMap, setLoadingMap] = useState(true);
+  
+  // Real Estancia Data
+  const [estanciaId, setEstanciaId] = useState<string>('');
+  const [mainPerimeterPoints, setMainPerimeterPoints] = useState<LatLngPoint[]>([]);
+  const [mainPerimeterGeoJson, setMainPerimeterGeoJson] = useState<any>(null);
+  const [existingPotreros, setExistingPotreros] = useState<Potrero[]>([]);
+  const [mapFocused, setMapFocused] = useState(false);
+
+  // Modales
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
   const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
   const [savedOpen, setSavedOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  // Load estancia perimeter and existing potreros
+  useEffect(() => {
+    async function loadGeometry() {
+      setLoadingMap(true);
+      setError('');
+      try {
+        const est = await getJsonStorage<any>('geotrack/selectedEstablishment');
+        if (!est?.id) {
+          setError('No hay una estancia seleccionada. Vuelve y selecciona un campo.');
+          setLoadingMap(false);
+          return;
+        }
+
+        const estId = String(est.id);
+        setEstanciaId(estId);
+
+        const data = await loadEstanciaMap(estId, session?.tenantId ?? DEFAULT_TENANT_ID);
+        
+        if (data.perimeter) {
+          setMainPerimeterGeoJson(data.perimeter.coordinates);
+          const points = fromGeoJsonPolygon(data.perimeter.coordinates);
+          setMainPerimeterPoints(points);
+        }
+        
+        if (data.potreros) {
+          setExistingPotreros(data.potreros);
+        }
+      } catch (err: any) {
+        setError(err?.message || 'No se pudo cargar el perimetro de la estancia.');
+      } finally {
+        setLoadingMap(false);
+      }
+    }
+
+    void loadGeometry();
+  }, [session?.tenantId]);
+
+  // Center map on main perimeter once loaded
+  useEffect(() => {
+    if (mainPerimeterPoints.length > 0 && mapRef.current && !mapFocused && !loadingMap) {
+      const region = getInitialRegion(mainPerimeterPoints);
+      setTimeout(() => {
+        mapRef.current?.animateToRegion(region, 800);
+        setMapFocused(true);
+      }, 300);
+    }
+  }, [mainPerimeterPoints, loadingMap, mapFocused]);
 
   const areaHa = useMemo(() => {
     const rawArea = polygonArea(vertices);
@@ -74,18 +142,59 @@ export default function NewGeofenceScreen() {
   }, [vertices]);
 
   const status = useMemo(() => drawingStatus(vertices.length, Boolean(name.trim())), [vertices.length, name]);
-  const canSave = vertices.length >= 3 && Boolean(name.trim());
+  const canSave = vertices.length >= 3 && Boolean(name.trim()) && !loadingMap;
   const dirty = useMemo(() => name.trim().length > 0 || vertices.length > 0, [name, vertices]);
 
+  // Map Initial Region based on main perimeter
+  const mapInitialRegion = useMemo(() => {
+    if (mainPerimeterPoints.length > 0) {
+      return getInitialRegion(mainPerimeterPoints);
+    }
+    return defaultInitialRegion;
+  }, [mainPerimeterPoints]);
+
   function addPoint(event: any) {
+    if (loadingMap || saving) return;
+    setError('');
+
+    let latitude = 0;
+    let longitude = 0;
+
     if (event.nativeEvent.coordinate) {
-      const { latitude, longitude } = event.nativeEvent.coordinate;
-      setVertices((prev) => [...prev, { x: longitude, y: latitude }]);
+      latitude = event.nativeEvent.coordinate.latitude;
+      longitude = event.nativeEvent.coordinate.longitude;
     } else {
       const { locationX, locationY } = event.nativeEvent;
-      setVertices((prev) => [...prev, { x: locationX, y: locationY }]);
+      // Fallback para web
+      latitude = locationY;
+      longitude = locationX;
     }
-    setError('');
+
+    // Validacion rapida: si hay perimetro de estancia, avisar si el punto esta afuera
+    if (mainPerimeterPoints.length > 0 && event.nativeEvent.coordinate) {
+      const testPolygon = toGeoJsonPolygon(mainPerimeterPoints);
+      const { point: turfHelper, polygon: turfPoly } = require('@turf/helpers');
+      const booleanPointInPolygon = require('@turf/boolean-point-in-polygon').default;
+      
+      try {
+        const polyFeature = turfPoly([testPolygon.coordinates[0]]);
+        const pointFeature = turfHelper([longitude, latitude]);
+        const isInside = booleanPointInPolygon(pointFeature, polyFeature);
+        
+        if (!isInside) {
+          Alert.alert(
+            'Fuera de limite',
+            'El punto que intentas marcar esta fuera del perimetro principal de tu estancia.',
+            [{ text: 'Entendido', style: 'default' }]
+          );
+          return;
+        }
+      } catch (err) {
+        // Fallback si falla turf
+      }
+    }
+
+    setVertices((prev) => [...prev, { x: longitude, y: latitude }]);
   }
 
   function undoPoint() {
@@ -105,7 +214,7 @@ export default function NewGeofenceScreen() {
     setError('');
   }
 
-  function closePerimeter() {
+  function closePotrero() {
     if (vertices.length < 3) {
       setError('Marca al menos 3 vertices antes de cerrar.');
       return;
@@ -116,24 +225,60 @@ export default function NewGeofenceScreen() {
   function handleSave() {
     if (vertices.length < 3) return setError('Marca al menos 3 vertices.');
     if (!name.trim()) return setError('Agrega un nombre para guardar.');
+    
+    // Validaciones espaciales con geo.ts
+    const latLngPoints = vertices.map((v) => ({ latitude: v.y, longitude: v.x }));
+    const validation = validatePotrero(latLngPoints, mainPerimeterGeoJson, existingPotreros);
+    
+    if (!validation.valid) {
+      setError(validation.message ?? 'El potrero no es valido.');
+      Alert.alert('Trazado invalido', validation.message ?? 'El potrero no cumple con las reglas espaciales.');
+      return;
+    }
+
     setConfirmSaveOpen(true);
   }
 
-  function executeSave() {
+  async function executeSave() {
     setConfirmSaveOpen(false);
-    void addPerimeter({
-      name: name.trim(),
-      lotType,
-      vertices,
-    });
-    setSavedOpen(true);
+    setSaving(true);
+    setError('');
+    
+    try {
+      const latLngPoints = vertices.map((v) => ({ latitude: v.y, longitude: v.x }));
+      const geojson = toGeoJsonPolygon(latLngPoints);
+      
+      // Guardar en base de datos real (Supabase)
+      await savePotrero({
+        estanciaId: estanciaId,
+        tenantId: session?.tenantId ?? DEFAULT_TENANT_ID,
+        nombre: name.trim(),
+        coordinates: geojson,
+        userId: session?.id ?? null,
+      });
+
+      // Guardar tambien en drafts locales por compatibilidad
+      await addPerimeter({
+        name: name.trim(),
+        lotType,
+        vertices,
+      });
+
+      setSavedOpen(true);
+    } catch (err: any) {
+      const errMsg = err?.message || 'No se pudo registrar el potrero en el servidor.';
+      setError(errMsg);
+      Alert.alert('Error al guardar', errMsg);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
     <View style={styles.container}>
       <Stack.Screen
         options={{
-          title: 'Nueva geocerca',
+          title: 'Registrar Potrero',
           headerShadowVisible: false,
           headerStyle: { backgroundColor: '#FBF8F1' },
           headerBackVisible: false,
@@ -154,8 +299,8 @@ export default function NewGeofenceScreen() {
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.heroRow}>
           <View>
-            <Text style={styles.title}>Nueva geocerca</Text>
-            <Text style={styles.subtitle}>Dibuja el contorno y completa la ficha del potrero.</Text>
+            <Text style={styles.title}>Registrar Potrero</Text>
+            <Text style={styles.subtitle}>Dibuja el contorno dentro del perimetro de tu estancia.</Text>
           </View>
           <View style={[styles.statusPill, styles[`statusPill_${status.tone}`]]}>
             <MaterialCommunityIcons
@@ -164,7 +309,7 @@ export default function NewGeofenceScreen() {
               color={status.tone === 'complete' ? colors.success : colors.primary}
             />
             <Text style={[styles.statusPillText, status.tone === 'complete' && styles.statusPillTextComplete]}>
-              {status.label}
+              {status.tone === 'complete' ? 'Listo' : status.label}
             </Text>
           </View>
         </View>
@@ -181,7 +326,12 @@ export default function NewGeofenceScreen() {
             </View>
           </View>
 
-          {Platform.OS === 'web' || !MapView ? (
+          {loadingMap ? (
+            <View style={[styles.canvasContainer, styles.centered]}>
+              <ActivityIndicator size="large" color={colors.primary} />
+              <Text style={styles.loadingText}>Cargando mapa satelital del campo...</Text>
+            </View>
+          ) : Platform.OS === 'web' || !MapView ? (
             <Pressable style={styles.canvas} onPress={addPoint}>
               <View style={styles.gridOverlay} />
               {vertices.length >= 2 && <View style={styles.webGuideLine} />}
@@ -206,17 +356,45 @@ export default function NewGeofenceScreen() {
           ) : (
             <View style={styles.canvasContainer}>
               <MapView
+                ref={mapRef}
                 provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
                 style={styles.map}
                 mapType="satellite"
                 customMapStyle={mapStyle}
-                initialRegion={initialRegion}
+                initialRegion={mapInitialRegion}
                 onPress={addPoint}
               >
+                {/* Dibujar el perimetro principal como limite visual */}
+                {mainPerimeterPoints.length >= 3 && (
+                  <Polygon
+                    coordinates={mainPerimeterPoints}
+                    fillColor="rgba(255, 255, 255, 0.05)"
+                    strokeColor="#FFFFFF"
+                    strokeWidth={2.5}
+                    lineDashPattern={[5, 5]}
+                  />
+                )}
+
+                {/* Dibujar potreros existentes para evitar superposiciones */}
+                {existingPotreros.map((pot) => {
+                  const pts = fromGeoJsonPolygon(pot.coordinates);
+                  if (pts.length < 3) return null;
+                  return (
+                    <Polygon
+                      key={pot.id}
+                      coordinates={pts}
+                      fillColor="rgba(0, 0, 0, 0.35)"
+                      strokeColor="rgba(255, 255, 255, 0.4)"
+                      strokeWidth={1.5}
+                    />
+                  );
+                })}
+
+                {/* Dibujar el nuevo potrero que el usuario esta trazando */}
                 {vertices.length >= 3 && (
                   <Polygon
                     coordinates={vertices.map((v) => ({ latitude: v.y, longitude: v.x }))}
-                    fillColor="rgba(201, 130, 58, 0.22)"
+                    fillColor="rgba(201, 130, 58, 0.25)"
                     strokeColor="#C9823A"
                     strokeWidth={3}
                   />
@@ -244,15 +422,15 @@ export default function NewGeofenceScreen() {
               </MapView>
               <View style={styles.mapBadge}>
                 <MaterialCommunityIcons name="gesture-tap" size={14} color="#FFFFFF" />
-                <Text style={styles.mapBadgeText}>Toca para sumar vertices</Text>
+                <Text style={styles.mapBadgeText}>Toca dentro del limite guia</Text>
               </View>
             </View>
           )}
 
           <View style={styles.toolBar}>
-            <ToolButton icon="undo" label="Deshacer" disabled={vertices.length === 0} onPress={undoPoint} />
-            <ToolButton icon="vector-polyline" label="Cerrar" disabled={vertices.length < 3} onPress={closePerimeter} />
-            <ToolButton icon="trash-can-outline" label="Limpiar" disabled={vertices.length === 0} onPress={clearDrawing} />
+            <ToolButton icon="undo" label="Deshacer" disabled={vertices.length === 0 || saving} onPress={undoPoint} />
+            <ToolButton icon="vector-polyline" label="Cerrar" disabled={vertices.length < 3 || saving} onPress={closePotrero} />
+            <ToolButton icon="trash-can-outline" label="Limpiar" disabled={vertices.length === 0 || saving} onPress={clearDrawing} />
           </View>
 
           <View style={styles.metricsRow}>
@@ -284,6 +462,7 @@ export default function NewGeofenceScreen() {
                 setName(value);
                 setError('');
               }}
+              editable={!saving}
             />
           </View>
 
@@ -296,7 +475,7 @@ export default function NewGeofenceScreen() {
                   <Pressable
                     key={type.label}
                     style={[styles.typeChip, selected && styles.typeChipSelected]}
-                    onPress={() => setLotType(type.label)}
+                    onPress={() => !saving && setLotType(type.label)}
                   >
                     <MaterialCommunityIcons name={type.icon} size={18} color={selected ? '#FFFFFF' : colors.primary} />
                     <View>
@@ -318,7 +497,11 @@ export default function NewGeofenceScreen() {
         )}
 
         <View style={styles.actions}>
-          <Button label="Guardar geocerca" icon="content-save-outline" onPress={handleSave} disabled={!canSave} />
+          {saving ? (
+            <ActivityIndicator size="small" color={colors.primary} style={{ marginBottom: 12 }} />
+          ) : (
+            <Button label="Guardar Potrero" icon="content-save-outline" onPress={handleSave} disabled={!canSave} />
+          )}
           <Button
             label="Cancelar"
             variant="ghost"
@@ -326,6 +509,7 @@ export default function NewGeofenceScreen() {
               if (dirty) setConfirmCancelOpen(true);
               else router.back();
             }}
+            disabled={saving}
           />
         </View>
       </ScrollView>
@@ -333,7 +517,7 @@ export default function NewGeofenceScreen() {
       <ConfirmModal
         visible={confirmCancelOpen}
         title="Cancelar registro"
-        description="Se perdera el dibujo actual de la geocerca."
+        description="Se perdera el dibujo actual del potrero."
         confirmLabel="Descartar"
         cancelLabel="Seguir editando"
         tone="danger"
@@ -346,8 +530,8 @@ export default function NewGeofenceScreen() {
 
       <ConfirmModal
         visible={confirmSaveOpen}
-        title="Guardar geocerca"
-        description="Se registrara el perimetro con los vertices marcados."
+        title="Guardar Potrero"
+        description="Se registrara el potrero con los limites marcados."
         confirmLabel="Guardar"
         cancelLabel="Revisar"
         onCancel={() => setConfirmSaveOpen(false)}
@@ -357,11 +541,11 @@ export default function NewGeofenceScreen() {
       <ConfirmModal
         visible={savedOpen}
         title="Guardado"
-        description="El nuevo lote ya quedo registrado en la app."
+        description="El nuevo potrero ya quedo registrado en la app."
         confirmLabel="Ir al inicio"
         showCancel={false}
         onCancel={() => {
-          setSavedOpen(false);
+          savedOpen && setSavedOpen(false);
           router.replace('/(tabs)');
         }}
         onConfirm={() => {
@@ -448,7 +632,7 @@ const styles = StyleSheet.create({
     ...typography.bodyM,
     color: 'rgba(16, 22, 18, 0.58)',
     marginTop: spacing.xs,
-    maxWidth: 260,
+    maxWidth: 240,
   },
   statusPill: {
     alignItems: 'center',
@@ -498,200 +682,195 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   mapTitle: {
-    color: '#101612',
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '900',
+    color: '#101612',
   },
   mapSubtitle: {
-    color: 'rgba(16, 22, 18, 0.56)',
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 11,
+    color: 'rgba(16, 22, 18, 0.48)',
+    fontWeight: '700',
     marginTop: 2,
+    maxWidth: 200,
   },
   vertexCounter: {
     alignItems: 'center',
     backgroundColor: '#F7F1E8',
     borderRadius: radius.md,
-    minWidth: 64,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
   },
   vertexCounterValue: {
-    color: colors.primary,
-    fontSize: 18,
+    fontSize: 15,
     fontWeight: '900',
+    color: colors.primary,
   },
   vertexCounterLabel: {
-    color: 'rgba(16, 22, 18, 0.50)',
     fontSize: 9,
     fontWeight: '800',
+    color: 'rgba(125, 73, 28, 0.6)',
     textTransform: 'uppercase',
   },
-  canvas: {
-    height: 380,
+  canvasContainer: {
     borderRadius: radius.lg,
-    backgroundColor: '#E8E0D0',
+    height: 280,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  centered: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#EAE5DB',
+  },
+  map: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  canvas: {
+    backgroundColor: '#EAE5DB',
+    borderRadius: radius.lg,
+    height: 280,
     overflow: 'hidden',
     position: 'relative',
   },
   gridOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: '#E8E0D0',
-    borderColor: 'rgba(125, 73, 28, 0.14)',
+    borderColor: 'rgba(16, 22, 18, 0.05)',
     borderWidth: 1,
+    opacity: 0.35,
   },
   webGuideLine: {
-    left: 24,
-    position: 'absolute',
-    right: 24,
-    top: '50%',
-    borderTopWidth: 2,
+    backgroundColor: 'transparent',
+    borderColor: '#C9823A',
     borderStyle: 'dashed',
-    borderColor: 'rgba(125, 73, 28, 0.18)',
+    borderWidth: 2,
+    bottom: 40,
+    left: 40,
+    position: 'absolute',
+    right: 40,
+    top: 40,
   },
   vertex: {
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderColor: colors.primary,
+    borderRadius: 11,
+    borderWidth: 2,
+    height: 22,
+    justifyContent: 'center',
     position: 'absolute',
     width: 22,
-    height: 22,
-    borderRadius: radius.full,
-    backgroundColor: '#C9823A',
-    borderWidth: 3,
-    borderColor: '#FFFFFF',
-    justifyContent: 'center',
-    alignItems: 'center',
-    ...shadow.card,
+    zIndex: 5,
   },
   vertexStart: {
-    backgroundColor: colors.success,
+    borderColor: colors.success,
   },
   vertexLast: {
-    backgroundColor: colors.primary,
+    borderColor: colors.warning,
   },
   vertexNumberText: {
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: '900',
-    color: '#FFFFFF',
-  },
-  simulationBadge: {
-    alignItems: 'center',
-    backgroundColor: 'rgba(16, 22, 18, 0.78)',
-    borderRadius: radius.full,
-    bottom: spacing.sm,
-    flexDirection: 'row',
-    gap: spacing.xs,
-    left: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    position: 'absolute',
-  },
-  simulationBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  canvasContainer: {
-    height: 390,
-    borderRadius: radius.lg,
-    overflow: 'hidden',
-    position: 'relative',
-    backgroundColor: '#101612',
-  },
-  map: {
-    ...StyleSheet.absoluteFillObject,
+    color: '#101612',
   },
   vertexMarker: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: '#C9823A',
-    borderColor: '#FFFFFF',
-    borderWidth: 3,
-    justifyContent: 'center',
     alignItems: 'center',
-    ...shadow.card,
+    backgroundColor: '#FFFFFF',
+    borderColor: colors.primary,
+    borderRadius: 12,
+    borderWidth: 2.5,
+    height: 24,
+    justifyContent: 'center',
+    width: 24,
   },
   vertexMarkerStart: {
-    backgroundColor: colors.success,
+    borderColor: colors.success,
   },
   vertexMarkerLast: {
-    backgroundColor: colors.primary,
+    borderColor: colors.warning,
   },
   vertexNumber: {
     fontSize: 10,
     fontWeight: '900',
+    color: '#101612',
+  },
+  simulationBadge: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(16, 22, 18, 0.65)',
+    borderRadius: radius.sm,
+    bottom: 8,
+    flexDirection: 'row',
+    gap: 4,
+    left: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    position: 'absolute',
+  },
+  simulationBadgeText: {
     color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '800',
   },
   mapBadge: {
-    position: 'absolute',
-    bottom: spacing.sm,
-    left: spacing.sm,
-    backgroundColor: 'rgba(16, 22, 18, 0.78)',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.full,
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
+    backgroundColor: 'rgba(16, 22, 18, 0.72)',
+    borderRadius: radius.sm,
+    bottom: 8,
+    flexDirection: 'row',
+    gap: 4,
+    left: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    position: 'absolute',
   },
   mapBadgeText: {
-    fontSize: 11,
     color: '#FFFFFF',
+    fontSize: 10,
     fontWeight: '800',
   },
   toolBar: {
+    borderBottomColor: 'rgba(16, 22, 18, 0.05)',
+    borderBottomWidth: 1,
     flexDirection: 'row',
-    gap: spacing.sm,
-    marginTop: spacing.md,
+    paddingVertical: spacing.md,
   },
   toolButton: {
     alignItems: 'center',
-    backgroundColor: '#F7F1E8',
-    borderColor: 'rgba(125, 73, 28, 0.14)',
-    borderRadius: radius.md,
-    borderWidth: 1,
     flex: 1,
     flexDirection: 'row',
-    gap: spacing.xs,
+    gap: 6,
     justifyContent: 'center',
-    minHeight: 44,
-    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
   },
   toolButtonDisabled: {
-    opacity: 0.45,
+    opacity: 0.35,
   },
   toolButtonText: {
-    color: colors.primary,
+    color: '#101612',
     fontSize: 12,
     fontWeight: '900',
   },
   toolButtonTextDisabled: {
-    color: 'rgba(16, 22, 18, 0.34)',
+    color: 'rgba(16, 22, 18, 0.38)',
   },
   metricsRow: {
-    backgroundColor: '#FBF8F1',
-    borderColor: 'rgba(125, 73, 28, 0.10)',
-    borderRadius: radius.lg,
-    borderWidth: 1,
     flexDirection: 'row',
     gap: spacing.sm,
-    marginTop: spacing.md,
-    padding: spacing.sm,
+    paddingTop: spacing.md,
   },
   metricItem: {
     alignItems: 'center',
     flex: 1,
     flexDirection: 'row',
-    gap: spacing.xs,
-    minWidth: 0,
+    gap: 8,
   },
   metricLabel: {
     color: 'rgba(16, 22, 18, 0.48)',
     fontSize: 9,
-    fontWeight: '900',
+    fontWeight: '800',
     textTransform: 'uppercase',
   },
   metricValue: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '900',
     marginTop: 1,
   },
@@ -701,7 +880,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.xl,
     borderWidth: 1,
     marginTop: spacing.md,
-    padding: spacing.lg,
+    padding: spacing.md,
     ...shadow.card,
   },
   sectionHeader: {
@@ -712,67 +891,62 @@ const styles = StyleSheet.create({
   },
   sectionIcon: {
     alignItems: 'center',
-    backgroundColor: 'rgba(125, 73, 28, 0.10)',
-    borderRadius: radius.sm,
-    height: 34,
+    backgroundColor: '#F7F1E8',
+    borderRadius: radius.md,
+    height: 36,
     justifyContent: 'center',
-    width: 34,
+    width: 36,
   },
   sectionTitle: {
-    color: '#101612',
     fontSize: 15,
     fontWeight: '900',
+    color: '#101612',
   },
   sectionSubtitle: {
-    color: 'rgba(16, 22, 18, 0.52)',
     fontSize: 11,
-    fontWeight: '600',
+    color: 'rgba(16, 22, 18, 0.48)',
+    fontWeight: '700',
     marginTop: 1,
   },
   inputWrap: {
-    marginTop: spacing.md,
+    marginBottom: spacing.md,
   },
   label: {
-    ...typography.bodyS,
-    color: 'rgba(16, 22, 18, 0.58)',
+    color: '#101612',
+    fontSize: 12,
     fontWeight: '800',
     marginBottom: spacing.xs,
     textTransform: 'uppercase',
   },
   input: {
-    minHeight: 52,
-    borderWidth: 1,
-    borderColor: 'rgba(125, 73, 28, 0.14)',
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    ...typography.bodyL,
-    color: '#101612',
     backgroundColor: '#F7F1E8',
+    borderRadius: radius.md,
+    color: '#101612',
+    fontSize: 14,
+    fontWeight: '700',
+    minHeight: 46,
+    paddingHorizontal: spacing.md,
   },
   typeRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: spacing.sm,
   },
   typeChip: {
     alignItems: 'center',
     backgroundColor: '#F7F1E8',
-    borderColor: 'rgba(125, 73, 28, 0.14)',
     borderRadius: radius.md,
-    borderWidth: 1,
+    flex: 1,
     flexDirection: 'row',
-    gap: spacing.sm,
-    minHeight: 54,
-    minWidth: 122,
-    paddingHorizontal: spacing.md,
+    gap: 8,
+    paddingHorizontal: 8,
+    paddingVertical: spacing.sm,
   },
   typeChipSelected: {
     backgroundColor: colors.primary,
-    borderColor: colors.primary,
   },
   typeChipText: {
     color: '#101612',
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '900',
   },
   typeChipTextSelected: {
@@ -780,11 +954,12 @@ const styles = StyleSheet.create({
   },
   typeChipHelper: {
     color: 'rgba(16, 22, 18, 0.48)',
-    fontSize: 10,
-    fontWeight: '700',
+    fontSize: 9,
+    fontWeight: '800',
+    marginTop: 1,
   },
   typeChipHelperSelected: {
-    color: 'rgba(255, 255, 255, 0.72)',
+    color: 'rgba(255, 255, 255, 0.65)',
   },
   errorBox: {
     alignItems: 'center',
@@ -793,18 +968,24 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1,
     flexDirection: 'row',
-    gap: spacing.sm,
+    gap: spacing.xs,
     marginTop: spacing.md,
     padding: spacing.md,
   },
   error: {
-    ...typography.bodyS,
     color: colors.alert,
     flex: 1,
+    fontSize: 12,
     fontWeight: '800',
   },
   actions: {
-    marginTop: spacing.md,
     gap: spacing.sm,
+    marginTop: spacing.lg,
+  },
+  loadingText: {
+    color: colors.primary,
+    fontSize: 13,
+    fontWeight: '800',
+    marginTop: 8,
   },
 });
